@@ -31,8 +31,10 @@ import yaml
 # rồi xóa src/experiments/confidence_stub.py. Đây là chỗ DUY NHẤT phải sửa.
 from src.experiments.confidence_stub import build_confidence
 from src.eval.evaluate import log_run, run_eval
+from src.eval.run_main import fit_and_target  # quyết định chung: tập học theo tập được chấm
 from src.models.wmf import WMF
 
+MODEL = "WMF"                     # cột `model` trong runs.csv (read_rq1.py của C lọc theo nó)
 RQ1_TABLE = "rq1_runs.csv"        # bảng riêng của RQ1 (C vẽ đường nDCG theo alpha)
 BEST_FILE = "rq1_best.json"       # cấu hình thắng trên valid
 TEST_DONE = "rq1_test_done.json"  # đánh dấu đã chấm test -> không cho chạy lại
@@ -53,6 +55,15 @@ def load_maps(data_dir: str) -> dict:
     (đúng cho cả data/splits lẫn data_fake/splits)."""
     path = Path(data_dir).parent / "interim" / "maps.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def data_name(data_dir: str) -> str:
+    """Tên bộ dữ liệu cho cột `data` của runs.csv: 'data' hoặc 'data_fake'.
+
+    Cùng quy ước với run_main.py của C (ghi thư mục gốc, không ghi .../splits).
+    Lấy .name chứ không lấy cả đường dẫn, để đường dẫn tuyệt đối vẫn ra đúng tên.
+    """
+    return Path(data_dir).resolve().parent.name
 
 
 def results_dir(cfg: dict) -> Path:
@@ -96,12 +107,16 @@ def _train_wmf(train_df, scheme: str, alpha: float, cfg: dict, maps: dict) -> tu
 # Các bước của khung
 # --------------------------------------------------------------------------
 
-def run_one(train_df, valid_df, scheme: str, alpha: float, cfg: dict, maps: dict) -> dict:
+def run_one(train_df, valid_df, scheme: str, alpha: float, cfg: dict, maps: dict,
+            data: str) -> dict:
     """Một lần chạy: dựng confidence, huấn luyện WMF, chấm trên tập kiểm định."""
     model, fit_s = _train_wmf(train_df, scheme, alpha, cfg, maps)
     metrics = run_eval(model, train_df, valid_df, k_list=tuple(cfg["eval"]["k_list"]))
     return {
+        "model": MODEL,
+        "data": data,
         "split": "valid",
+        "train_set": "train",
         "scheme": scheme,
         "alpha": float(alpha),
         **_hparams(cfg),
@@ -110,7 +125,8 @@ def run_one(train_df, valid_df, scheme: str, alpha: float, cfg: dict, maps: dict
     }
 
 
-def sweep(train_df, valid_df, cfg: dict, maps: dict, alphas, config_file: str) -> pd.DataFrame:
+def sweep(train_df, valid_df, cfg: dict, maps: dict, alphas, config_file: str,
+          data: str) -> pd.DataFrame:
     """Quét toàn bộ lưới và ghi vào results/runs.csv.
 
     Ghi dần sau MỖI lần chạy, đừng đợi hết 16 lần. Máy sập giữa chừng thì không
@@ -121,7 +137,7 @@ def sweep(train_df, valid_df, cfg: dict, maps: dict, alphas, config_file: str) -
     rows = []
     grid = [(s, float(a)) for s in cfg["rq1"]["schemes"] for a in alphas]
     for n, (scheme, alpha) in enumerate(grid, 1):
-        row = run_one(train_df, valid_df, scheme, alpha, cfg, maps)
+        row = run_one(train_df, valid_df, scheme, alpha, cfg, maps, data)
         row["config_file"] = config_file
         row["timestamp"] = datetime.now().isoformat(timespec="seconds")
         metrics = {k: row[k] for k in row if "@" in k or k == "mrr"}
@@ -163,7 +179,7 @@ def pick_best(runs: pd.DataFrame) -> dict:
     }
 
 
-def final_test(train_df, test_df, best: dict, cfg: dict, maps: dict) -> dict:
+def final_test(train_df, test_df, best: dict, cfg: dict, maps: dict, data: str) -> dict:
     """Chạy MỘT LẦN DUY NHẤT trên tập kiểm thử với cấu hình đã chọn.
 
     Đây là con số vào báo cáo. Không chạy lại, không tinh chỉnh thêm sau bước này.
@@ -175,7 +191,10 @@ def final_test(train_df, test_df, best: dict, cfg: dict, maps: dict) -> dict:
     model, fit_s = _train_wmf(train_df, best["scheme"], best["alpha"], cfg, maps)
     metrics = run_eval(model, train_df, test_df, k_list=tuple(cfg["eval"]["k_list"]))
     return {
+        "model": MODEL,
+        "data": data,
         "split": "test",
+        "train_set": "train+valid",
         "scheme": best["scheme"],
         "alpha": best["alpha"],
         **_hparams(cfg),
@@ -192,14 +211,15 @@ def main(config_path: str, data_dir: str, stage: str, alphas: str | None = None)
     cfg = load_config(config_path)
     maps = load_maps(data_dir)
     rdir = results_dir(cfg)
-    splits = Path(data_dir)
-    train = pd.read_parquet(splits / "train.parquet")
-    valid = pd.read_parquet(splits / "valid.parquet")
+    sdir = Path(data_dir)
+    data = data_name(data_dir)
+    splits = {s: pd.read_parquet(sdir / f"{s}.parquet") for s in ("train", "valid")}
 
     if stage == "sweep":
         grid = [float(a) for a in alphas.split(",")] if alphas else cfg["rq1"]["alphas"]
+        train, valid, _, _ = fit_and_target(splits, maps, "valid")  # học train, chấm valid
         config_file = snapshot_config(config_path, cfg)
-        sweep(train, valid, cfg, maps, grid, config_file)
+        sweep(train, valid, cfg, maps, grid, config_file, data)
         best = pick_best(pd.read_csv(rdir / RQ1_TABLE))  # đọc cả các lần quét trước
         (rdir / BEST_FILE).write_text(json.dumps(best, indent=2), encoding="utf-8")
         print(f"\nThắng trên valid: {best['scheme']} alpha={best['alpha']:g} "
@@ -222,10 +242,11 @@ def main(config_path: str, data_dir: str, stage: str, alphas: str | None = None)
         if best["edges"]:
             raise SystemExit(f"Còn scheme có đỉnh ở biên dải alpha: {sorted(best['edges'])}. "
                              "Mở rộng dải (--alphas) trước khi chấm test.")
-        test = pd.read_parquet(splits / "test.parquet")
-        train_valid = pd.concat([train, valid], ignore_index=True)
+        splits["test"] = pd.read_parquet(sdir / "test.parquet")
+        # train+valid gộp theo đúng cách chung của nhóm (kèm kiểm tra cặp trùng)
+        train_valid, test, _, _ = fit_and_target(splits, maps, "test")
         config_file = snapshot_config(config_path, cfg)
-        row = final_test(train_valid, test, best, cfg, maps)
+        row = final_test(train_valid, test, best, cfg, maps, data)
         row["config_file"] = config_file
         row["timestamp"] = datetime.now().isoformat(timespec="seconds")
         metrics = {k: row[k] for k in row if "@" in k or k == "mrr"}
