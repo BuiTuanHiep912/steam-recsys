@@ -63,10 +63,14 @@ Lưu ý: `contracts.py` và `make_fake.py` đã có trong repo — đọc trư�
   Xong khi: in được vài cặp game tương đồng cao nhất và trông hợp lý; nDCG@10 ≈ 0,25 trên dữ liệu giả (cần `run_eval` của C).
   Quyết định: ItemKNN BỎ QUA `confidence`, tính tương đồng trên ma trận nhị phân (đúng công thức |U_i ∩ U_j| trong `knn.py`).
   Trạng thái: xong trên data_fake — 15/15 cặp đầu cùng nhóm; `run_eval` của C trên valid: nDCG@10 = 0,365 / 0,370 / 0,367 (K = 20/50/100). Còn: chọn K trên valid thật (mục 6).
+  **Chọn K = 200** (valid thật, `run_main` của C). Dải {20,50,100} có đỉnh ở biên → mở rộng 200, 400. nDCG@10 tăng chậm dần về trần (K bị chặn ở n_items) nên quy tắc biên không cho ra đỉnh → đổi sang quy tắc: dừng khi nhân đôi K tăng nDCG@10 < 1,5%. Mức tăng: 2,39% / 1,89% / 2,17% / **1,02%** (200→400). Ngưỡng đặt SAU khi thấy đường cong (vẫn chỉ trên valid) — ghi rõ trong báo cáo.
 - [x] **5. Xuất ma trận tương đồng ItemKNN ra `models/`** cho demo của A (A cần từ ngày 11).
   Lưu kèm danh sách `app_id` theo thứ tự `i_idx` đã dùng khi huấn luyện, để A kiểm tra khớp với `items.parquet` lúc nạp.
   Cách dùng: `ItemKNN.export_similarity(path, items)` ghi `<path>.npz` + `<path>.json`; A nạp bằng `load_similarity(path, items)` (báo lỗi nếu items.parquet đã bị sinh lại). → Báo A.
 - [ ] **6. Ngày 6–7 (họp đồng bộ):** chạy MostPopular + ItemKNN trên `splits/` thật, ra nDCG@10 cả nhóm tin được.
+  Trạng thái: đã chạy bằng `python -m src.eval.run_main --data data --split valid` (cần `PYTHONUTF8=1` trên Windows, xem dưới). Valid: MostPopular 0,0161 · ItemKNN K=200 0,0457 (coverage@10 0,617). 4,2% user valid không có trong train.
+  ⚠ Splits tự sinh bằng pandas 3.1.1: `ts`/`date_release` ra đơn vị NGHÌN GIÂY (preprocess.py dòng 172, 275 giả định datetime ns). Không ảnh hưởng mô hình; ranh giới split có thể lệch rất nhỏ so với máy A (chưa kiểm chứng). → Báo A; chạy lại khi cả nhóm cùng một bản splits.
+  ⚠ `run_main.load()` đọc maps.json không có `encoding="utf-8"` → lỗi trên Windows. → Báo C.
 
 ## Giai đoạn 2 — Tuần 2: thí nghiệm RQ1
 - [x] **7. Stub confidence (ngày 8)** — viết stub `build_confidence` trong thư mục của B, đúng chữ ký hợp đồng, trả mảng cùng độ dài/thứ tự với df. Khi A xong: đổi import sang `src.data.signals`, xóa stub.
