@@ -99,6 +99,14 @@ Lưu ý: `contracts.py` và `make_fake.py` đã có trong repo — đọc trư�
   Đã khớp với code thật của C: ghi `model`, `data`, `train_set` (log_run bắt buộc); lấy tập học/chấm bằng `run_main.fit_and_target`; `read_rq1.py` của C đọc được (32 dòng trên data_fake). Còn: chạy trên `data/splits` thật.
   → Báo C: `read_rq1.py` ghi "(phải là 16)" nhưng mở rộng dải alpha sẽ ra nhiều dòng hơn.
   ⚠ Hỏi nhóm: điểm dừng khi mở rộng dải alpha (trên data_fake phải lên tới 2000 mới hết biên).
+  **Sweep trên dữ liệu thật (valid, splits TẠM — lỗi đơn vị `ts`):** 16 cấu hình, 17 phút. linear đỉnh ở biên DƯỚI (α=1) → mở rộng `--alphas 0.1,0.3` (α→0 thì c→1: MF không trọng số, giới hạn dưới tự nhiên). Sau 24 cấu hình hết biên.
+  Đỉnh (seed 42): capped α=10 0,0468 · binary α=10 0,0466 · log α=10 0,0466 · linear α=0,3 0,0450. → `rq1_best.json` = capped α=10.
+  ✅ Dự đoán coverage đúng: coverage@10 tăng theo α ở cả 4 hàm, trên cả 6 giá trị α. Nhưng nDCG đạt đỉnh ở α=10 rồi giảm → đánh đổi chính xác / đa dạng.
+  **Nhiễu theo seed (4 seed: 1, 2, 3, 42; script tạm, không ghi vào results/):** binary 0,04679 ± 0,00016 · capped 0,04659 ± 0,00017 · log 0,04641 ± 0,00018 · linear 0,04489 ± 0,00016.
+  → Ba cấu hình đầu KHÔNG phân biệt được (cách nhau 1–2 độ lệch chuẩn, khoảng min–max chồng nhau); thứ hạng đảo so với seed 42. linear kém thật (~10 độ lệch chuẩn).
+  → Kết luận tạm RQ1: giờ chơi làm confidence không giúp so với binary; dạng tuyến tính làm hại.
+  **Quyết định:** giữ quy trình (chọn bằng seed 42 → capped α=10 sang test), báo cáo kèm kết quả 4 seed và ghi rõ ba cấu hình đầu không phân biệt được. Đổi cách chọn sau khi thấy kết quả = chọn hậu nghiệm → HỎI NHÓM trước, không tự đổi.
+  Chưa chạy `--stage test`: chờ splits chung (sau khi A sửa `ts`), quét lại rồi mới test.
 - [ ] **10. Lưu mô hình tốt nhất (ngày 14)** — xuất `item_factors`, `user_factors` của cấu hình thắng ra `models/`.
   Lưu kèm danh sách `app_id` theo thứ tự `i_idx` đã dùng khi huấn luyện, để A kiểm tra khớp với `items.parquet` lúc nạp.
   Định dạng: hai mảng numpy + `.json` ghi thiết lập (factors, regularization, scheme, alpha, seed). Không pickle mô hình `implicit`.
