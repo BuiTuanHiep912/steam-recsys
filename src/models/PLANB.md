@@ -82,6 +82,10 @@ Lưu ý: `contracts.py` và `make_fake.py` đã có trong repo — đọc trư�
   Trạng thái: xong trên data_fake — vượt MostPopular (0,137 vs 0,041), 2 lần chạy giống hệt từng bit; OpenBLAS giới hạn 1 luồng trong lúc fit. Còn: chạy dữ liệu thật đo thời gian.
   ⚠ Theo dõi: trên data_fake WMF vẫn thua ItemKNN (`run_eval` của C, valid: WMF tốt nhất 0,302 vs ItemKNN 0,370; số cũ 0,137 vs 0,25 là tự tính tạm). Nguyên nhân CHƯA kiểm chứng; không tinh chỉnh (trái quy tắc), xem lại trên dữ liệu thật.
   `fold_in` và `save` chưa làm (thuộc demo / mục 10).
+  **Dữ liệu thật (valid, log α=40):** ✅ ~2 phút (fit + chấm) · ✅ nDCG@10 0,0401 > MostPopular 0,0161 · ✅ chạy lại giống hệt mọi độ đo.
+  Vẫn thua ItemKNN K=200 (0,0457). Coverage@10 0,177 (ItemKNN 0,617), novelty gần bằng nhau (6,04 vs 6,10).
+  Kiểm chứng nguyên nhân coverage thấp: Spearman(||y_i||, số người chơi) = 0,922; 3/5 nhóm game ít người chơi nhất (~60% catalog) KHÔNG lọt top-10 của ai; nhóm phổ biến nhất chiếm 99,9% lượt xuất hiện → λ kéo vector game ít dữ liệu ngắn lại.
+  **Dự đoán ghi TRƯỚC khi quét RQ1:** tăng α → dữ liệu lấn λ → vector game ít người chơi dài ra nhanh hơn → coverage@10 tăng theo α. Đối chiếu sau lượt quét (rq1_runs.csv có coverage@10).
 - [ ] **9. Thí nghiệm RQ1 (ngày 11–14)** — 4 scheme {binary, log, linear, capped} × alpha {1, 10, 40, 100} = 16 lần chạy. Chọn trên valid, báo cáo test MỘT lần.
   1. Quét 16 cấu hình: học trên `train`, chấm trên `valid`.
   2. Chọn cấu hình thắng (nếu đỉnh rơi vào biên alpha → mở rộng dải, chạy tiếp).
