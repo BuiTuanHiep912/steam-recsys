@@ -2,6 +2,23 @@
 
 Một trang Streamlit chạy trên máy. **Không** triển khai lên mạng.
 
+## Trang chủ
+
+Chạy bằng `streamlit run demo/app.py`. Trang chủ đọc danh mục game từ
+`data/interim/items.parquet` (nếu chưa có thì dùng
+`data_fake/interim/items.parquet`), hiển thị 10 game mỗi trang và mặc định sắp
+xếp game mới phát hành trước. Có thể tìm theo tên, đổi sang thứ tự dataset và
+dùng nút chuyển trang. Bộ lọc tag cho phép chọn nhiều tag (game khớp bất kỳ tag
+đã chọn sẽ được giữ lại) và giới hạn khoảng giá bằng USD. Mỗi thẻ hiển thị ngày
+phát hành, giá, nền tảng và một vài tag. Danh mục được cache để không phải đọc
+parquet lại sau mỗi lần tương tác.
+Nút **Xem chi tiết** mở hộp thoại chứa đầy đủ mô tả và tag, giá, ngày phát hành,
+nền tảng và lượt đề xuất tích cực từ dữ liệu đã xử lý. Bộ đếm đọc
+`interactions.parquet`, hoặc cộng ba split train/valid/test nếu dùng data giả.
+Mỗi phiên mới mở khảo sát tag yêu thích trước trang chủ; lựa chọn được lưu vào
+`data/user_preferences.json` (hoặc `data_fake/user_preferences.json` khi chạy
+trên dữ liệu giả) để dùng cho gợi ý trong tương lai.
+
 Thời lượng: ngày 11–13 dựng khung, ngày 18–19 bản đầy đủ. Tổng khoảng hai ngày công.
 Quá trần thì cắt tính năng, không kéo dài.
 
