@@ -299,9 +299,16 @@ def fig_breadth(df: pd.DataFrame, out_dir="reports/figures", k=10):
     ax2.bar(x + 0.2, df[f"novelty@{k}"], 0.4, color=COLORS["log"], label=f"novelty@{k}")
     ax1.set_xticks(x, df["nhóm"]); ax1.set_xlabel("độ rộng sở thích")
     ax1.set_ylabel(f"nDCG@{k}"); ax2.set_ylabel(f"novelty@{k}")
+    # Trục novelty KHÔNG bắt đầu từ 0: khác biệt giữa các nhóm chỉ ~0,2 bit trên nền
+    # ~5,8 nên trục từ 0 làm nó biến mất. Ghi rõ trên hình rằng trục bị cắt.
+    nv = df[f"novelty@{k}"]; pad = max((nv.max() - nv.min()) * 0.6, 0.05)
+    ax2.set_ylim(nv.min() - pad, nv.max() + pad)
+    ax2.text(1.0, -0.13, "trục phải không bắt đầu từ 0", transform=ax2.transAxes,
+             ha="right", fontsize=8, color="#666666")
     ax2.spines["right"].set_visible(True)
     fig.legend(loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.02), frameon=False)
     _save(fig, out_dir, "fig4_breadth.png")
+    df.round(4).to_csv(Path(out_dir) / "table_breadth.csv", index=False)
 
 
 def make_all_figures(runs: pd.DataFrame, item_pop, rq3: pd.DataFrame,
