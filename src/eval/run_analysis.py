@@ -14,7 +14,8 @@ import numpy as np
 import pandas as pd
 
 from src.eval.analyze import (make_all_figures, metrics_by_breadth, popularity_bias,
-                              profile_entropy, rq3_table, sample_recommendations)
+                              profile_entropy, rq3_sizes, rq3_table,
+                              sample_recommendations)
 from src.eval.evaluate import build_truth, rank_all
 from src.eval.run_main import fit_and_target, get_build_confidence, load
 from src.models.knn import ItemKNN
@@ -54,8 +55,13 @@ rng = np.random.default_rng(42)
 print(sample_recommendations(wmf, fit_df, items, rng.choice(users, 5, replace=False)))
 
 print(f"\n## 3. RQ3 (game mới = phát hành từ mốc cắt của {train_set})")
+sizes = rq3_sizes(items, cutoff_ts, fit_df, target)
+print(sizes.to_string())
+# Khi A xong content-based: thêm "ContentBased": cb vào dict dưới (cb học trên fit_df)
 rq3 = rq3_table({"WMF": wmf, "ItemKNN": knn}, fit_df, target, items, cutoff_ts)
 print(rq3.round(4))
+print("-> Chỉ so các dòng trong CÙNG một cột. Ở cột cold thật, WMF/ItemKNN xấp xỉ "
+      "'Thứ tự i_idx' nghĩa là lọc cộng tác không có tín hiệu.")
 
 print("\n## 4. Độ rộng sở thích (WMF)")
 ent = profile_entropy(fit_df, items)
@@ -69,4 +75,5 @@ runs = runs[runs["data"] == a.data].drop_duplicates(
     ["model", "split", "scheme", "alpha"], keep="last")
 out = f"{a.out}/{a.split}"                      # valid và test không ghi đè nhau
 make_all_figures(runs, item_pop, rq3, breadth, out)
+sizes.to_csv(f"{out}/table_rq3_sizes.csv")
 print(f"\nĐã xuất hình vào {out}/")

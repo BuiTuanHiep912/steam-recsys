@@ -96,26 +96,99 @@ def split_items_by_release(items: pd.DataFrame, cutoff_ts: int
     return idx[~new], idx[new]
 
 
-def rq3_table(models: dict, train_df, test_df, items: pd.DataFrame,
-              cutoff_ts: int, k: int = 10) -> pd.DataFrame:
-    """Hai cột (game cũ, game mới) x mỗi mô hình một dòng.
+RQ3_GROUPS = ["game cũ", "mới, có train", "mới, cold thật"]
 
-    Gọi run_eval hai lần cho mỗi mô hình, mỗi lần với một item_subset khác nhau.
-    Khi chấm test: train_df là tập gộp train+valid; MỌI mô hình (kể cả content-based
-    của A) học lại trên tập này. cutoff_ts = maps["cutoff_valid"].
 
-    Chỉ chấm nDCG@k với MỘT k (mặc định 10): nhóm game mới có thể rất nhỏ (data_fake:
-    17 game sau cutoff_valid), không đủ để xếp top-20.
+def rq3_groups(items: pd.DataFrame, cutoff_ts: int, train_df: pd.DataFrame
+               ) -> dict[str, np.ndarray]:
+    """Ba nhóm game cho RQ3.
+
+    "Mới theo date_release" KHÔNG có nghĩa là cold: game Early Access có review trước
+    ngày phát hành chính thức (dữ liệu thật: Vampire Survivors có 4114 tương tác train
+    dù phát hành sau mốc cắt). Vì vậy tách game mới thành hai nhóm:
+
+      * game cũ          : date_release <  cutoff_ts
+      * mới, có train    : date_release >= cutoff_ts và có >= 1 tương tác trong train_df
+      * mới, cold thật   : date_release >= cutoff_ts và KHÔNG có tương tác nào trong train_df
+                           -> lọc cộng tác không có tín hiệu; đây là chỗ content-based
+                              phải chứng minh giá trị.
     """
     old, new = split_items_by_release(items, cutoff_ts)
+    seen = np.zeros(int(items["i_idx"].max()) + 1, dtype=bool)
+    seen[train_df["i_idx"].to_numpy()] = True
+    return {"game cũ": old,
+            "mới, có train": new[seen[new]],
+            "mới, cold thật": new[~seen[new]]}
+
+
+class RandomRanker:
+    """Mốc ngẫu nhiên: điểm mà một bảng xếp hạng vô nghĩa đạt được trong từng nhóm.
+
+    Cần vì nDCG phụ thuộc cỡ catalog: nhóm 1000 game dễ trúng hơn nhóm 13000 game, nên
+    KHÔNG được so một mô hình giữa các cột, chỉ so các mô hình trong cùng một cột.
+    """
+    name = "Ngẫu nhiên"
+
+    def __init__(self, n_items: int, seed: int = 42):
+        self.n_items, self.rng = n_items, np.random.default_rng(seed)
+
+    def recommend(self, user_ids, k=10, exclude_seen=True):
+        r = self.rng.random((len(user_ids), self.n_items))
+        return np.argsort(r, axis=1)[:, :k].astype(np.int32)
+
+
+class IndexOrderRanker:
+    """Mốc "hòa điểm": mọi user nhận cùng một thứ tự theo i_idx tăng dần.
+
+    Game không có tương tác train được WMF và ItemKNN cho điểm 0 như nhau; khi hòa điểm,
+    thứ tự rơi về i_idx. Nếu một mô hình lọc cộng tác ra điểm xấp xỉ mốc này ở nhóm
+    cold thật, điểm đó đến từ cách phá hòa, không phải từ mô hình.
+    """
+    name = "Thứ tự i_idx"
+
+    def __init__(self, n_items: int):
+        self.n_items = n_items
+
+    def recommend(self, user_ids, k=10, exclude_seen=True):
+        row = np.arange(self.n_items, dtype=np.int32)[:k]
+        return np.tile(row, (len(user_ids), 1))
+
+
+def rq3_table(models: dict, train_df, test_df, items: pd.DataFrame,
+              cutoff_ts: int, k: int = 10, baselines: bool = True) -> pd.DataFrame:
+    """Mỗi mô hình một dòng x ba cột nhóm game (RQ3_GROUPS), giá trị nDCG@k.
+
+    baselines=True thêm hai dòng mốc: Ngẫu nhiên và Thứ tự i_idx.
+    CHỈ SO CÁC DÒNG TRONG CÙNG MỘT CỘT — mỗi cột có cỡ catalog khác nhau.
+
+    Mốc cắt phải khớp với tập model đã học (xem split_items_by_release). Khi chấm test,
+    train_df là tập gộp train+valid và MỌI mô hình (kể cả content-based) học lại trên đó.
+    """
+    groups = rq3_groups(items, cutoff_ts, train_df)
+    n_items = int(items["i_idx"].max()) + 1
+    models = dict(models)
+    if baselines:
+        models["Ngẫu nhiên"] = RandomRanker(n_items)
+        models["Thứ tự i_idx"] = IndexOrderRanker(n_items)
     metric = f"ndcg@{k}"
-    rows = {}
-    for name, m in models.items():
-        rows[name] = {
-            "game cũ": run_eval(m, train_df, test_df, k_list=(k,), item_subset=old)[metric],
-            "game mới": run_eval(m, train_df, test_df, k_list=(k,), item_subset=new)[metric],
-        }
-    return pd.DataFrame(rows).T
+    # Nhóm không có game hoặc không có tương tác để chấm -> NaN (data_fake không có
+    # game Early Access nên cột "mới, có train" rỗng).
+    chấm_được = {g: len(sub) > 0 and test_df["i_idx"].isin(sub).any()
+                 for g, sub in groups.items()}
+    rows = {name: {g: (run_eval(m, train_df, test_df, k_list=(k,), item_subset=sub)[metric]
+                       if chấm_được[g] else np.nan)
+                   for g, sub in groups.items()}
+            for name, m in models.items()}
+    return pd.DataFrame(rows).T[RQ3_GROUPS]
+
+
+def rq3_sizes(items: pd.DataFrame, cutoff_ts: int, train_df, test_df) -> pd.DataFrame:
+    """Cỡ từng nhóm RQ3: số game, số tương tác và số user trong tập được chấm."""
+    out = {}
+    for g, sub in rq3_groups(items, cutoff_ts, train_df).items():
+        t = test_df[test_df["i_idx"].isin(sub)]
+        out[g] = {"số game": len(sub), "tương tác chấm": len(t), "số user": t["u_idx"].nunique()}
+    return pd.DataFrame(out)[RQ3_GROUPS]
 
 
 def profile_entropy(train_df: pd.DataFrame, items: pd.DataFrame) -> pd.Series:
@@ -174,7 +247,9 @@ def fig_rq1(runs: pd.DataFrame, out_dir="reports/figures", metric="ndcg@10"):
         g = g.sort_values("alpha")
         ax.plot(g["alpha"], g[metric], marker="o", label=s, color=COLORS.get(s))
     ax.set_xscale("log")
-    ax.set_xticks([1, 10, 40, 100], ["1", "10", "40", "100"])
+    ticks = sorted(r["alpha"].dropna().unique())   # dải alpha có thể đã mở rộng
+    ax.set_xticks(ticks, [f"{t:g}" for t in ticks])
+    ax.minorticks_off()
     ax.set_xlabel("alpha"); ax.set_ylabel(f"{metric} (tập kiểm định)")
     ax.set_title("RQ1 — nDCG@10 theo alpha"); ax.legend(title="confidence")
     _save(fig, out_dir, "fig1_rq1_ndcg_alpha.png")
@@ -192,10 +267,25 @@ def fig_long_tail(item_pop, out_dir="reports/figures"):
 
 
 def fig_rq3(table: pd.DataFrame, out_dir="reports/figures"):
-    """Hình 3: cột nhóm — game cũ vs game mới, mỗi mô hình một màu."""
-    fig, ax = plt.subplots(figsize=(6, 4))
-    table.T.plot.bar(ax=ax, rot=0, color=list(COLORS.values())[: len(table)])
-    ax.set_ylabel("nDCG@10 (tập kiểm thử)"); ax.set_title("RQ3 — game cũ và game mới")
+    """Hình 3: mỗi nhóm game một ô riêng, trục y riêng — chỉ so mô hình trong cùng ô.
+
+    Mốc (Ngẫu nhiên, Thứ tự i_idx) tô xám để mắt đọc mô hình trước.
+    """
+    groups = list(table.columns)
+    fig, axes = plt.subplots(1, len(groups), figsize=(4 * len(groups), 4))
+    palette = ["#4C72B0", "#DD8452", "#55A868", "#C44E52"]
+    colors, i = [], 0
+    for name in table.index:
+        if name in ("Ngẫu nhiên", "Thứ tự i_idx"):
+            colors.append("#BBBBBB" if name == "Ngẫu nhiên" else "#888888")
+        else:
+            colors.append(palette[i % len(palette)]); i += 1
+    for ax, g in zip(np.atleast_1d(axes), groups):
+        ax.bar(range(len(table)), table[g], color=colors)
+        ax.set_xticks(range(len(table)), table.index, rotation=30, ha="right")
+        ax.set_title(g); ax.set_ylabel("nDCG@10")
+    fig.suptitle("RQ3 — chỉ so các mô hình trong cùng một ô (cỡ catalog mỗi ô khác nhau)")
+    fig.tight_layout()
     _save(fig, out_dir, "fig3_rq3.png")
     table.round(4).to_csv(Path(out_dir) / "table_rq3.csv")
 

@@ -15,7 +15,9 @@ print(f"Số dòng WMF/valid: {len(r)}")
 
 # Cùng (scheme, alpha) chạy nhiều lần -> giữ lần MỚI NHẤT (file ghi theo thời gian)
 r = r.drop_duplicates(subset=["scheme", "alpha"], keep="last")
-print(f"Sau khi bỏ trùng: {len(r)}  (phải là 16)")
+n_expect = r["scheme"].nunique() * r["alpha"].nunique()
+print(f"Sau khi bỏ trùng: {len(r)}  (phải là {n_expect} = "
+      f"{r['scheme'].nunique()} scheme x {r['alpha'].nunique()} alpha)")
 
 table = r.pivot(index="scheme", columns="alpha", values="ndcg@10")
 table = table.reindex(["binary", "log", "linear", "capped"])
