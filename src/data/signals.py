@@ -18,6 +18,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+SCHEMES = ("binary", "log", "linear", "capped")
+
 
 def build_confidence(
     df: pd.DataFrame,
@@ -34,13 +36,32 @@ def build_confidence(
         linear  ->  1 + alpha * h                          (đối chứng: vì sao cần log)
         capped  ->  1 + alpha * ln(1 + min(h, cap_hours))  (chặn tài khoản cực đoan)
 
-    TODO
-    ----
-    * Dùng np.log1p, không tự viết log(1+x).
-    * Ép kiểu float32 trước khi trả về.
-    * Kiểm tra mọi giá trị > 0.
+    Dùng np.log1p để giữ ổn định số học khi giờ chơi nhỏ.
     """
-    raise NotImplementedError
+    if scheme not in SCHEMES:
+        raise ValueError(f"scheme phải thuộc {SCHEMES}, nhận {scheme!r}")
+
+    hours = df["hours"].to_numpy(dtype=np.float64)
+    if not np.isfinite(hours).all() or (hours < 0).any():
+        raise ValueError("hours phải hữu hạn và >= 0")
+    if not np.isfinite(alpha) or alpha < 0:
+        raise ValueError("alpha phải hữu hạn và >= 0")
+
+    if scheme == "binary":
+        confidence = np.full(len(hours), 1.0 + alpha)
+    elif scheme == "log":
+        confidence = 1.0 + alpha * np.log1p(hours)
+    elif scheme == "linear":
+        confidence = 1.0 + alpha * hours
+    else:
+        if not np.isfinite(cap_hours) or cap_hours < 0:
+            raise ValueError("cap_hours phải hữu hạn và >= 0")
+        confidence = 1.0 + alpha * np.log1p(np.minimum(hours, cap_hours))
+
+    confidence = confidence.astype(np.float32)
+    if not np.isfinite(confidence).all() or not (confidence > 0).all():
+        raise ValueError("confidence phải hữu hạn và > 0 ở mọi dòng")
+    return confidence
 
 
 def normalize_hours_per_game(df: pd.DataFrame) -> np.ndarray:

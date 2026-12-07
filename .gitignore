@@ -2,11 +2,16 @@
 data/raw/*
 data/interim/*
 data/splits/*
+data/user_preferences.json
 data_fake/
 models/*
 results/*
 reports/figures/*
 !**/.gitkeep
+data/test_preprocessing
+data/test_signals
+data/test_split
+demo/test_app
 
 __pycache__/
 *.py[cod]
