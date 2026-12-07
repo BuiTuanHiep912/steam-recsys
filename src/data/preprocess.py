@@ -132,6 +132,18 @@ def build_index_maps(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return result, maps
 
 
+def to_unix_seconds(dates: pd.Series) -> pd.Series:
+    """Datetime (UTC) -> Unix timestamp đơn vị GIÂY, NaT -> NaN.
+
+    Không dùng ``astype("int64") // 1_000_000_000``: cách đó giả định datetime lưu ở
+    đơn vị nano giây. Từ pandas 3, ``to_datetime`` trên chuỗi ngày có thể ra đơn vị
+    micro giây, và phép chia cho 1e9 ra NGHÌN giây (≈ 1,6e6 thay vì 1,6e9). Trừ mốc
+    epoch rồi chia cho 1 giây đúng với mọi đơn vị lưu trữ.
+    """
+    epoch = pd.Timestamp(0, tz="UTC")
+    return (dates - epoch) // pd.Timedelta(seconds=1)
+
+
 def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     """Ghép games.csv và games_metadata.json theo ITEM_SCHEMA trong contracts.py.
 
@@ -169,8 +181,8 @@ def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     games["date_release"] = pd.to_datetime(
         games["date_release"], errors="coerce", utc=True
     )
-    release_ts = games["date_release"].astype("int64") // 1_000_000_000
-    games["date_release"] = release_ts.where(games["date_release"].notna(), -1)
+    release_ts = to_unix_seconds(games["date_release"])
+    games["date_release"] = release_ts.fillna(-1).astype("int64")
 
     metadata = {}
     metadata_path = raw_dir / "games_metadata.json"
@@ -190,6 +202,13 @@ def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     games["tags"] = games["app_id"].map(
         lambda app_id: metadata.get(app_id, ("", ""))[1]
     ).astype("string")
+
+    # Dữ liệu GỐC thiếu nội dung: ~1.244 game trong games_metadata.json có tags và
+    # description đều rỗng (gồm nhiều game rất phổ biến như Apex Legends). games.csv
+    # không có cột thể loại để bù. Điền title vào description để content-based có ít
+    # nhất tên game; tags giữ rỗng để vẫn nhận ra được nhóm này (tags == "").
+    no_content = (games["tags"] == "") & (games["description"] == "")
+    games.loc[no_content, "description"] = games.loc[no_content, "title"]
 
     order = pd.DataFrame({
         "app_id": keep_app_ids,
@@ -213,6 +232,28 @@ def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
         "tags": "string",
         "description": "string",
     })
+
+
+def content_stats(items: pd.DataFrame, interactions: pd.DataFrame) -> pd.DataFrame:
+    """Mức độ thiếu nội dung của catalog — để A (content-based) và báo cáo dùng.
+
+    "Thiếu nội dung" = tags rỗng VÀ description chỉ là title (đã điền ở build_items).
+    Tỷ lệ theo tương tác quan trọng hơn tỷ lệ theo game: game phổ biến hay bị thiếu.
+    """
+    pop = np.bincount(interactions["i_idx"].to_numpy(), minlength=len(items))
+    i_idx = items["i_idx"].to_numpy()
+    no_tags = (items["tags"].fillna("") == "").to_numpy()
+    no_content = no_tags & (items["description"].fillna("") == items["title"]).to_numpy()
+    top200 = np.argsort(-pop)[:200]
+    rows = [
+        ("n_items", len(items)),
+        ("items_no_tags", int(no_tags.sum())),
+        ("items_no_content", int(no_content.sum())),
+        ("share_items_no_content", float(no_content.mean())),
+        ("share_interactions_no_content", float(pop[i_idx[no_content]].sum() / pop.sum())),
+        ("top200_popular_no_content", int(no_content[top200].sum())),
+    ]
+    return pd.DataFrame(rows, columns=["metric", "value"])
 
 
 def report_stats(before: pd.DataFrame, after: pd.DataFrame) -> pd.DataFrame:
@@ -272,7 +313,7 @@ def main(config_path: str) -> None:
     maps["i_idx_to_title"] = items.sort_values("i_idx")["title"].tolist()
     maps["seed"] = int(config.get("seed", 42))
 
-    timestamps = indexed["date"].astype("int64") // 1_000_000_000
+    timestamps = to_unix_seconds(indexed["date"])
     if indexed["hours"].isna().any() or (indexed["hours"] < 0).any():
         raise ValueError("recommendations.csv chứa hours trống hoặc âm")
     interactions = pd.DataFrame({
@@ -283,6 +324,9 @@ def main(config_path: str) -> None:
     })
     interactions.to_parquet(interim_dir / "interactions.parquet", index=False)
     items.to_parquet(interim_dir / "items.parquet", index=False)
+    cstats = content_stats(items, interactions)
+    cstats.to_csv(reports_dir / "content_stats.csv", index=False)
+    print(cstats.to_string(index=False))
     (interim_dir / "maps.json").write_text(
         json.dumps(maps, ensure_ascii=False, indent=2), encoding="utf-8"
     )
