@@ -132,6 +132,18 @@ def build_index_maps(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return result, maps
 
 
+def to_unix_seconds(dates: pd.Series) -> pd.Series:
+    """Datetime (UTC) -> Unix timestamp đơn vị GIÂY, NaT -> NaN.
+
+    Không dùng ``astype("int64") // 1_000_000_000``: cách đó giả định datetime lưu ở
+    đơn vị nano giây. Từ pandas 3, ``to_datetime`` trên chuỗi ngày có thể ra đơn vị
+    micro giây, và phép chia cho 1e9 ra NGHÌN giây (≈ 1,6e6 thay vì 1,6e9). Trừ mốc
+    epoch rồi chia cho 1 giây đúng với mọi đơn vị lưu trữ.
+    """
+    epoch = pd.Timestamp(0, tz="UTC")
+    return (dates - epoch) // pd.Timedelta(seconds=1)
+
+
 def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     """Ghép games.csv và games_metadata.json theo ITEM_SCHEMA trong contracts.py.
 
@@ -169,8 +181,8 @@ def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     games["date_release"] = pd.to_datetime(
         games["date_release"], errors="coerce", utc=True
     )
-    release_ts = games["date_release"].astype("int64") // 1_000_000_000
-    games["date_release"] = release_ts.where(games["date_release"].notna(), -1)
+    release_ts = to_unix_seconds(games["date_release"])
+    games["date_release"] = release_ts.fillna(-1).astype("int64")
 
     metadata = {}
     metadata_path = raw_dir / "games_metadata.json"
@@ -272,7 +284,7 @@ def main(config_path: str) -> None:
     maps["i_idx_to_title"] = items.sort_values("i_idx")["title"].tolist()
     maps["seed"] = int(config.get("seed", 42))
 
-    timestamps = indexed["date"].astype("int64") // 1_000_000_000
+    timestamps = to_unix_seconds(indexed["date"])
     if indexed["hours"].isna().any() or (indexed["hours"] < 0).any():
         raise ValueError("recommendations.csv chứa hours trống hoặc âm")
     interactions = pd.DataFrame({
