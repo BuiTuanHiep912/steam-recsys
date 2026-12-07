@@ -1,0 +1,10 @@
+model,nhóm,số game,% catalog,% tương tác train,% gợi ý
+MostPopular,phổ biến,189,0.0135,0.3337,1.0
+MostPopular,giữa,762,0.0545,0.3331,0.0
+MostPopular,đuôi dài,13033,0.932,0.3332,0.0
+ItemKNN,phổ biến,189,0.0135,0.3337,0.7446
+ItemKNN,giữa,762,0.0545,0.3331,0.1121
+ItemKNN,đuôi dài,13033,0.932,0.3332,0.1433
+WMF,phổ biến,189,0.0135,0.3337,0.6055
+WMF,giữa,762,0.0545,0.3331,0.3706
+WMF,đuôi dài,13033,0.932,0.3332,0.024
