@@ -1,0 +1,26 @@
+[ 1/24] binary  alpha=0.1    ndcg@10=0.0366  fit 39.03s
+[ 2/24] binary  alpha=0.3    ndcg@10=0.0377  fit 39.96s
+[ 3/24] binary  alpha=1      ndcg@10=0.0399  fit 40.12s
+[ 4/24] binary  alpha=10     ndcg@10=0.0466  fit 40.03s
+[ 5/24] binary  alpha=40     ndcg@10=0.0461  fit 39.98s
+[ 6/24] binary  alpha=100    ndcg@10=0.0423  fit 39.92s
+[ 7/24] log     alpha=0.1    ndcg@10=0.0379  fit 39.91s
+[ 8/24] log     alpha=0.3    ndcg@10=0.0402  fit 40.12s
+[ 9/24] log     alpha=1      ndcg@10=0.0441  fit 40.05s
+[10/24] log     alpha=10     ndcg@10=0.0466  fit 40.25s
+[11/24] log     alpha=40     ndcg@10=0.0401  fit 40.22s
+[12/24] log     alpha=100    ndcg@10=0.0337  fit 40.01s
+[13/24] linear  alpha=0.1    ndcg@10=0.0438  fit 39.82s
+[14/24] linear  alpha=0.3    ndcg@10=0.0451  fit 39.61s
+[15/24] linear  alpha=1      ndcg@10=0.0432  fit 39.59s
+[16/24] linear  alpha=10     ndcg@10=0.0324  fit 39.64s
+[17/24] linear  alpha=40     ndcg@10=0.0249  fit 40.34s
+[18/24] linear  alpha=100    ndcg@10=0.0195  fit 40.15s
+[19/24] capped  alpha=0.1    ndcg@10=0.0378  fit 39.66s
+[20/24] capped  alpha=0.3    ndcg@10=0.0401  fit 39.72s
+[21/24] capped  alpha=1      ndcg@10=0.0440  fit 40.14s
+[22/24] capped  alpha=10     ndcg@10=0.0468  fit 40.53s
+[23/24] capped  alpha=40     ndcg@10=0.0406  fit 39.47s
+[24/24] capped  alpha=100    ndcg@10=0.0339  fit 39.89s
+
+Thắng trên valid: capped alpha=10 ndcg@10=0.0468  (24 cấu hình) -> rq1_best.json
