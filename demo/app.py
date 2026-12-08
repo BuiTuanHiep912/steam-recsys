@@ -11,6 +11,10 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from src.content.content_based import (
+    ContentBased,
+    item_ids_matching_tags,
+)
 from src.models.knn import ItemKNN
 
 
@@ -100,6 +104,35 @@ def load_itemknn_recommender(data_dir: str, n_items: int) -> ItemKNN:
     recommender = ItemKNN(n_users, n_items, k_neighbors=200)
     recommender.fit(train)
     return recommender
+
+
+@st.cache_resource(show_spinner="Đang tải mô hình ContentBased...")
+def load_content_based(items_path: str, data_dir: str) -> ContentBased:
+    """Fit ContentBased on the catalog and available training interactions."""
+    data_root = Path(data_dir)
+    train_path = _training_interactions_path(data_root)
+    train = pd.read_parquet(train_path, columns=["u_idx", "i_idx"])
+    if train.empty:
+        raise ValueError(
+            f"Tập tương tác huấn luyện ContentBased đang trống: {train_path}"
+        )
+    items = pd.read_parquet(
+        items_path, columns=["i_idx", "tags", "description"]
+    )
+    recommender = ContentBased(items)
+    recommender.fit(train)
+    return recommender
+
+
+def load_new_release_cutoff(data_dir: Path) -> int:
+    maps_path = data_dir / "interim" / "maps.json"
+    if not maps_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy metadata cutoff: {maps_path}")
+    maps = json.loads(maps_path.read_text(encoding="utf-8"))
+    cutoff = maps.get("cutoff_train")
+    if not isinstance(cutoff, int) or isinstance(cutoff, bool):
+        raise ValueError(f"cutoff_train không hợp lệ trong {maps_path}")
+    return cutoff
 
 
 def initialize_preferences_from_train_user(
@@ -244,6 +277,42 @@ def recommend_games_from_profile(
     scores[profile_item_ids] = -np.inf
     item_ids = np.argsort(-scores, kind="stable")
     ranked = games.set_index("i_idx").loc[item_ids].reset_index()
+    has_description = (
+        ranked["description"]
+        .fillna("")
+        .astype("string")
+        .str.strip()
+        .ne("")
+    )
+    ranked["_has_description"] = has_description
+    return (
+        ranked.sort_values("_has_description", ascending=False, kind="stable")
+        .drop(columns="_has_description")
+        .reset_index(drop=True)
+    )
+
+
+def recommend_new_releases_content_based(
+    recommender: ContentBased,
+    games: pd.DataFrame,
+    profile_item_ids: np.ndarray,
+    cutoff_timestamp: int,
+) -> pd.DataFrame:
+    """Rank only games released at/after the training cutoff by content cosine."""
+    profile_item_ids = np.asarray(profile_item_ids, dtype=np.int64).ravel()
+    if not profile_item_ids.size:
+        raise ValueError("Không có game nào khớp với tag sở thích đã lưu.")
+    scores = recommender.score_for_new_user(profile_item_ids)
+
+    new_games = games.loc[games["date_release"] >= cutoff_timestamp].copy()
+    if new_games.empty:
+        return new_games.reset_index(drop=True)
+    new_games["_content_score"] = new_games["i_idx"].map(
+        pd.Series(scores, index=pd.RangeIndex(len(scores)))
+    )
+    ranked = new_games.sort_values(
+        "_content_score", ascending=False, kind="stable"
+    ).drop(columns="_content_score")
     has_description = (
         ranked["description"]
         .fillna("")
@@ -515,19 +584,52 @@ def main() -> None:
         _show_preferences_survey(tag_options, saved_tags or [], preferences_path)
         st.stop()
 
+    recommendation_mode = st.selectbox(
+        "Phương thức gợi ý",
+        ("ItemKNN · toàn bộ game", "ContentBased · game mới phát hành"),
+        key="recommendation_mode",
+    )
+    new_release_cutoff = 0
     try:
-        recommender = load_itemknn_recommender(
-            str(items_path.parent.parent), len(games)
-        )
-        profile_item_ids = load_user_profile(
-            Path(__file__).with_name("user_interactions.json"),
-            games,
-            items_path.parent.parent.name,
-        )
+        if recommendation_mode == "ItemKNN · toàn bộ game":
+            recommender = load_itemknn_recommender(
+                str(items_path.parent.parent), len(games)
+            )
+            profile_item_ids = load_user_profile(
+                Path(__file__).with_name("user_interactions.json"),
+                games,
+                items_path.parent.parent.name,
+            )
+        else:
+            recommender = load_content_based(
+                str(items_path), str(items_path.parent.parent)
+            )
+            profile_item_ids = item_ids_matching_tags(
+                games, saved_tags or []
+            )
+            new_release_cutoff = load_new_release_cutoff(
+                items_path.parent.parent
+            )
     except (FileNotFoundError, OSError, RuntimeError, ValueError, KeyError) as error:
-        st.error(f"Không thể khởi tạo gợi ý ItemKNN: {error}")
+        st.error(f"Không thể khởi tạo mô hình gợi ý: {error}")
         st.stop()
-    
+
+    if recommendation_mode == "ContentBased · game mới phát hành":
+        if not profile_item_ids.size:
+            st.error(
+                "Các tag sở thích đã lưu không khớp với game nào trong catalog. "
+                "Hãy cập nhật tag trong khảo sát."
+            )
+            st.stop()
+        st.caption(
+            "ContentBased xếp hạng game phát hành từ mốc train trở đi, dựa trên "
+            "tag sở thích đã lưu và nội dung game."
+        )
+    else:
+        st.caption(
+            "ItemKNN xếp hạng toàn catalog từ profile tương tác cố định; "
+            "game trong profile nằm cuối và game thiếu mô tả nằm cuối danh sách."
+        )
 
     selected_app_id = st.session_state.get("selected_game_app_id")
     if selected_app_id is not None:
@@ -589,6 +691,7 @@ def main() -> None:
     if "page_number" not in st.session_state:
         st.session_state.page_number = 0
     active_filters = (
+        recommendation_mode,
         query.strip(),
         tuple(sorted(selected_tags)),
         price_range,
@@ -597,11 +700,19 @@ def main() -> None:
         st.session_state.page_number = 0
         st.session_state.browse_filters = active_filters
 
-    results = recommend_games_from_profile(
-        recommender,
-        games,
-        profile_item_ids,
-    )
+    if recommendation_mode == "ItemKNN · toàn bộ game":
+        results = recommend_games_from_profile(
+            recommender,
+            games,
+            profile_item_ids,
+        )
+    else:
+        results = recommend_new_releases_content_based(
+            recommender,
+            games,
+            profile_item_ids,
+            new_release_cutoff,
+        )
     results = select_games(results, query=query, sort_newest=False, limit=None)
     results = filter_games(results, selected_tags, price_range)
     total_games = len(results)
