@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
+import threading
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -25,6 +29,26 @@ ITEM_COLUMNS = [
 ]
 PAGE_SIZE = 10
 PREFERENCES_SCHEMA_VERSION = 1
+
+ROLE_RETURNING = "returning"   # người dùng cũ: có lịch sử trong tập train
+ROLE_NEW = "new"               # người dùng mới: chưa có lịch sử, khai báo tag
+DEMO_ACCOUNT_COUNT = 6
+DEMO_ACCOUNT_SEED = 42
+MODE_ITEMKNN = "ItemKNN · toàn bộ game"
+MODE_CONTENT_ALL = "ContentBased · toàn bộ game"
+MODE_CONTENT_NEW = "ContentBased · game mới phát hành"
+MODE_POPULAR_RANDOM = "Phổ biến · ngẫu nhiên theo độ phổ biến"
+POPULAR_POOL_SIZE = 100
+DEMO_ACCOUNTS_PATH = Path(__file__).with_name("demo_accounts.json")
+MIN_USERNAME_LENGTH = 3
+MIN_PASSWORD_LENGTH = 4
+SESSION_KEYS_ON_LOGOUT = (
+    "role", "account_u_idx", "username", "user_preferences", "popular_seed",
+    "edit_favorite_tags",
+    "preferences_survey_completed",
+    "recommendation_mode", "page_number", "browse_filters", "selected_game_app_id",
+    "game_search", "game_tags", "game_price_range", "favorite_tags_survey",
+)
 
 
 def _items_path() -> Path:
@@ -122,6 +146,191 @@ def load_content_based(items_path: str, data_dir: str) -> ContentBased:
     recommender = ContentBased(items)
     recommender.fit(train)
     return recommender
+
+
+@st.cache_data(show_spinner="Đang tải lịch sử người chơi...")
+def load_train_interactions(data_dir: str) -> pd.DataFrame:
+    """Tương tác huấn luyện (u_idx, i_idx, hours) — nguồn của tài khoản demo."""
+    train_path = _training_interactions_path(Path(data_dir))
+    return pd.read_parquet(train_path, columns=["u_idx", "i_idx", "hours"])
+
+
+def pick_demo_accounts(
+    train: pd.DataFrame,
+    games: pd.DataFrame,
+    n_accounts: int = DEMO_ACCOUNT_COUNT,
+    min_games: int = 8,
+    max_games: int = 30,
+    seed: int = DEMO_ACCOUNT_SEED,
+) -> pd.DataFrame:
+    """Chọn cố định vài người chơi THẬT trong tập train làm tài khoản "người dùng cũ".
+
+    Lịch sử 8-30 game: đủ dài để gợi ý có nghĩa, đủ ngắn để người xem đọc được.
+    Seed cố định nên mỗi lần mở demo là cùng các tài khoản.
+    Trả về: u_idx, n_games, top_tags (ba tag xuất hiện nhiều nhất trong lịch sử).
+    """
+    sizes = train.groupby("u_idx")["i_idx"].nunique()
+    pool = np.sort(sizes[(sizes >= min_games) & (sizes <= max_games)].index.to_numpy())
+    if not len(pool):
+        return pd.DataFrame(columns=["u_idx", "n_games", "top_tags"])
+    rng = np.random.default_rng(seed)
+    chosen = np.sort(rng.choice(pool, size=min(n_accounts, len(pool)), replace=False))
+
+    tags_by_item = games.set_index("i_idx")["tags"]
+    rows = []
+    for u_idx in chosen:
+        items = train.loc[train["u_idx"].eq(u_idx), "i_idx"].unique()
+        counts: dict[str, int] = {}
+        for value in tags_by_item.reindex(items).dropna():
+            for tag in str(value).split("|"):
+                tag = tag.strip()
+                if tag:
+                    counts[tag] = counts.get(tag, 0) + 1
+        top = sorted(counts, key=lambda tag: (-counts[tag], tag))[:3]
+        rows.append({"u_idx": int(u_idx), "n_games": int(len(items)),
+                     "top_tags": ", ".join(top)})
+    return pd.DataFrame(rows)
+
+
+def user_history(train: pd.DataFrame, u_idx: int) -> np.ndarray:
+    """i_idx người dùng đã tương tác trong train, giờ chơi nhiều nhất trước."""
+    rows = train.loc[train["u_idx"].eq(u_idx), ["i_idx", "hours"]]
+    if rows.empty:
+        raise ValueError(f"Người dùng u_idx={u_idx} không có lịch sử trong tập train.")
+    rows = rows.sort_values(["hours", "i_idx"], ascending=[False, True], kind="stable")
+    return rows["i_idx"].drop_duplicates().to_numpy(dtype=np.int64)
+
+
+def load_demo_accounts(path: Path, catalog: str) -> dict[str, dict]:
+    """Tài khoản người dùng cũ của một catalog: {username -> {password, u_idx, ...}}."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema_version") != 1:
+        raise ValueError(f"File tài khoản demo không đúng định dạng: {path}")
+    accounts = data.get("catalogs", {}).get(catalog)
+    if not isinstance(accounts, list):
+        raise ValueError(
+            f"Chưa có tài khoản demo cho bộ dữ liệu {catalog}. "
+            "Chạy: python -m demo.make_demo_accounts"
+        )
+    return {a["username"]: a for a in accounts}
+
+
+def hash_password(password: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
+    """PBKDF2 để không giữ mật khẩu dạng rõ trong bộ nhớ server."""
+    salt = salt if salt is not None else secrets.token_bytes(16)
+    return salt, hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 100_000)
+
+
+def register_account(
+    store: dict[str, dict],
+    username: str,
+    password: str,
+    confirm: str,
+    demo_accounts: dict[str, dict],
+) -> str | None:
+    """Tạo tài khoản người dùng mới trong `store`. Trả về thông báo lỗi, None nếu thành công."""
+    username = username.strip()
+    if len(username) < MIN_USERNAME_LENGTH:
+        return f"Tên đăng nhập cần ít nhất {MIN_USERNAME_LENGTH} ký tự."
+    if any(ch.isspace() for ch in username):
+        return "Tên đăng nhập không được chứa khoảng trắng."
+    if username.lower() in {name.lower() for name in (*demo_accounts, *store)}:
+        return "Tên đăng nhập đã tồn tại."
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return f"Mật khẩu cần ít nhất {MIN_PASSWORD_LENGTH} ký tự."
+    if password != confirm:
+        return "Mật khẩu nhập lại không khớp."
+    salt, digest = hash_password(password)
+    # favorite_tags = None: chưa trả lời khảo sát -> hỏi ở lần đăng nhập đầu.
+    store[username] = {"salt": salt, "hash": digest, "favorite_tags": None}
+    return None
+
+
+def set_favorite_tags(store: dict[str, dict], username: str, tags: list[str]) -> None:
+    """Lưu chủ đề yêu thích; danh sách RỖNG là hợp lệ (gợi ý theo độ phổ biến)."""
+    if username not in store:
+        raise KeyError(f"Không có tài khoản {username}")
+    store[username]["favorite_tags"] = list(tags)
+
+
+def popularity_weighted_order(
+    popularity: np.ndarray, seed: int, pool_size: int = POPULAR_POOL_SIZE,
+) -> np.ndarray:
+    """Thứ tự i_idx cho người dùng không có hồ sơ: ngẫu nhiên trong nhóm phổ biến.
+
+    * `pool_size` game phổ biến nhất được XÁO có trọng số theo độ phổ biến (lấy mẫu
+      không hoàn lại Efraimidis-Spirakis: khóa = ln(u) / w, xếp giảm dần) -> mỗi
+      phiên một danh sách khác nhau nhưng luôn là game phổ biến, game càng phổ biến
+      càng dễ đứng đầu.
+    * Các game còn lại xếp sau theo độ phổ biến giảm dần.
+
+    Không xáo trên toàn catalog: game đứng đầu chỉ chiếm ~0,5% tổng lượt chơi, nên
+    lấy mẫu trên cả 14 nghìn game cho ra game hạng 500-9000 — không còn "phổ biến".
+    Cùng seed -> cùng thứ tự.
+    """
+    weights = np.asarray(popularity, dtype=np.float64)
+    by_popularity = np.argsort(-weights, kind="stable")
+    pool = by_popularity[:pool_size]
+    pool = pool[weights[pool] > 0]
+    rng = np.random.default_rng(seed)
+    keys = np.log(rng.random(len(pool))) / weights[pool]
+    shuffled = pool[np.argsort(-keys, kind="stable")]
+    rest = by_popularity[~np.isin(by_popularity, shuffled)]
+    return np.concatenate([shuffled, rest]).astype(np.int64)
+
+
+def authenticate(
+    username: str,
+    password: str,
+    demo_accounts: dict[str, dict],
+    registered: dict[str, dict],
+) -> dict | None:
+    """Đăng nhập. Tài khoản demo -> người dùng cũ; tài khoản vừa tạo -> người dùng mới."""
+    username = username.strip()
+    demo = demo_accounts.get(username)
+    if demo is not None:
+        if hmac.compare_digest(password, str(demo["password"])):
+            return {"role": ROLE_RETURNING, "username": username, "u_idx": int(demo["u_idx"])}
+        return None
+    new = registered.get(username)
+    if new is not None:
+        _, digest = hash_password(password, new["salt"])
+        if hmac.compare_digest(digest, new["hash"]):
+            tags = new["favorite_tags"]
+            return {"role": ROLE_NEW, "username": username,
+                    "favorite_tags": None if tags is None else list(tags)}
+    return None
+
+
+@st.cache_resource
+def registered_accounts_store() -> tuple[dict[str, dict], threading.Lock]:
+    """Tài khoản người dùng mới: chỉ nằm trong bộ nhớ server, mất khi tắt server.
+
+    cache_resource dùng chung cho MỌI phiên (tab) của cùng một server, nên tạo ở
+    tab này đăng nhập được ở tab khác. Khóa để hai phiên không ghi cùng lúc.
+    """
+    return {}, threading.Lock()
+
+
+def recommend_all_content_based(
+    recommender: ContentBased,
+    games: pd.DataFrame,
+    profile_item_ids: np.ndarray,
+) -> pd.DataFrame:
+    """Xếp hạng TOÀN catalog theo cosine nội dung, bỏ các game trong hồ sơ."""
+    profile_item_ids = np.asarray(profile_item_ids, dtype=np.int64).ravel()
+    if not profile_item_ids.size:
+        raise ValueError("Không có game nào khớp với tag sở thích đã lưu.")
+    scores = recommender.score_for_new_user(profile_item_ids)
+    ranked = games.loc[~games["i_idx"].isin(profile_item_ids)].copy()
+    ranked["_content_score"] = ranked["i_idx"].map(
+        pd.Series(scores, index=pd.RangeIndex(len(scores)))
+    )
+    return (
+        ranked.sort_values("_content_score", ascending=False, kind="stable")
+        .drop(columns="_content_score")
+        .reset_index(drop=True)
+    )
 
 
 def load_new_release_cutoff(data_dir: Path) -> int:
@@ -259,8 +468,12 @@ def recommend_games_from_profile(
     recommender: ItemKNN,
     games: pd.DataFrame,
     profile_item_ids: np.ndarray,
+    exclude_profile: bool = False,
 ) -> pd.DataFrame:
-    """Rank the full catalog by ItemKNN score, placing profile games last."""
+    """Rank the full catalog by ItemKNN score, placing profile games last.
+
+    exclude_profile=True bỏ hẳn game trong hồ sơ (người dùng cũ đã chơi chúng).
+    """
     profile_item_ids = np.asarray(profile_item_ids, dtype=np.int64).ravel()
     if not profile_item_ids.size:
         raise ValueError("Profile phải có ít nhất một game đã tương tác.")
@@ -276,6 +489,8 @@ def recommend_games_from_profile(
     ).ravel()
     scores[profile_item_ids] = -np.inf
     item_ids = np.argsort(-scores, kind="stable")
+    if exclude_profile:
+        item_ids = item_ids[~np.isin(item_ids, profile_item_ids)]
     ranked = games.set_index("i_idx").loc[item_ids].reset_index()
     has_description = (
         ranked["description"]
@@ -437,6 +652,127 @@ def _clear_selected_game() -> None:
     st.session_state.pop("selected_game_app_id", None)
 
 
+def _logout() -> None:
+    for key in SESSION_KEYS_ON_LOGOUT:
+        st.session_state.pop(key, None)
+
+
+def _show_login(demo_accounts: dict[str, dict]) -> None:
+    st.markdown('<h2 class="section-heading">Đăng nhập</h2>', unsafe_allow_html=True)
+    flash = st.session_state.pop("auth_flash", None)
+    if flash:
+        st.success(flash)
+    with st.form("login_form"):
+        username = st.text_input("Tên đăng nhập", key="login_username")
+        password = st.text_input("Mật khẩu", type="password", key="login_password")
+        submitted = st.form_submit_button("Đăng nhập", type="primary",
+                                          use_container_width=True)
+    if submitted:
+        store, lock = registered_accounts_store()
+        with lock:
+            account = authenticate(username, password, demo_accounts, store)
+        if account is None:
+            st.error("Sai tên đăng nhập hoặc mật khẩu.")
+        else:
+            st.session_state.role = account["role"]
+            st.session_state.username = account["username"]
+            if account["role"] == ROLE_RETURNING:
+                st.session_state.account_u_idx = account["u_idx"]
+                st.session_state.recommendation_mode = MODE_ITEMKNN
+            else:
+                # None -> chưa khảo sát: hộp chọn chủ đề hiện sau khi đăng nhập.
+                st.session_state.user_preferences = account["favorite_tags"]
+                st.session_state.popular_seed = secrets.randbelow(2**31)
+            st.rerun()
+    st.caption("Tài khoản người dùng cũ có sẵn được liệt kê trong demo/README.md.")
+    if st.button("Chưa có tài khoản? Tạo tài khoản mới", key="goto_register"):
+        st.session_state.auth_page = "register"
+        st.rerun()
+
+
+def _show_register(demo_accounts: dict[str, dict]) -> None:
+    st.markdown('<h2 class="section-heading">Tạo tài khoản mới</h2>',
+                unsafe_allow_html=True)
+    st.markdown(
+        '<p class="section-caption">Tài khoản mới chưa có lịch sử chơi. Bạn sẽ '
+        "chọn chủ đề yêu thích sau khi đăng nhập (có thể bỏ qua). Tài khoản chỉ được "
+        "lưu tạm khi server còn chạy.</p>",
+        unsafe_allow_html=True,
+    )
+    with st.form("register_form"):
+        username = st.text_input("Tên đăng nhập", key="register_username")
+        password = st.text_input("Mật khẩu", type="password", key="register_password")
+        confirm = st.text_input("Nhập lại mật khẩu", type="password",
+                                key="register_confirm")
+        submitted = st.form_submit_button("Tạo tài khoản", type="primary",
+                                          use_container_width=True)
+    if submitted:
+        store, lock = registered_accounts_store()
+        with lock:
+            error = register_account(store, username, password, confirm,
+                                     demo_accounts)
+        if error:
+            st.error(error)
+        else:
+            st.session_state.auth_flash = (
+                f"Tạo tài khoản {username.strip()} thành công. Hãy đăng nhập."
+            )
+            st.session_state.auth_page = "login"
+            st.rerun()
+    if st.button("← Quay lại đăng nhập", key="goto_login"):
+        st.session_state.auth_page = "login"
+        st.rerun()
+
+
+def _show_account_bar(role: str, username: str, account_u_idx: int | None) -> None:
+    if role == ROLE_NEW:
+        info_col, tags_col, logout_col = st.columns([3, 1.2, 1])
+        with tags_col:
+            if st.button("Đổi chủ đề yêu thích", use_container_width=True,
+                         key="edit_tags"):
+                st.session_state.edit_favorite_tags = True
+                st.rerun()
+    else:
+        info_col, logout_col = st.columns([4, 1])
+    with info_col:
+        if role == ROLE_RETURNING:
+            label = (f"Đang đăng nhập: **{username}** · người dùng cũ "
+                     f"(người chơi #{account_u_idx} trong tập huấn luyện)")
+        else:
+            label = f"Đang đăng nhập: **{username}** · người dùng mới"
+        st.markdown(label)
+    with logout_col:
+        if st.button("Đăng xuất", use_container_width=True, key="logout"):
+            _logout()
+            st.rerun()
+
+
+@st.dialog("Chọn chủ đề yêu thích", dismissible=False)
+def _show_favorite_tags_dialog(tag_options: list[str], current: list[str]) -> None:
+    st.write(
+        "Chọn những chủ đề game bạn thích để hệ thống gợi ý theo nội dung. "
+        "Có thể **bỏ trống**: khi đó hệ thống gợi ý ngẫu nhiên theo độ phổ biến."
+    )
+    selected = st.multiselect(
+        "Chủ đề yêu thích", tag_options,
+        default=[tag for tag in current if tag in tag_options],
+        placeholder="Tìm và chọn một hoặc nhiều tag (không bắt buộc)",
+        key="favorite_tags_after_login",
+    )
+    if st.button("Lưu và tiếp tục", type="primary", use_container_width=True,
+                 key="save_favorite_tags"):
+        store, lock = registered_accounts_store()
+        username = st.session_state.get("username", "")
+        with lock:
+            if username in store:
+                set_favorite_tags(store, username, selected)
+        st.session_state.user_preferences = list(selected)
+        st.session_state.pop("edit_favorite_tags", None)
+        st.session_state.pop("recommendation_mode", None)
+        st.session_state.page_number = 0
+        st.rerun()
+
+
 @st.dialog("Khảo sát chủ đề yêu thích", dismissible=False)
 def _show_preferences_survey(
     tag_options: list[str],
@@ -570,65 +906,113 @@ def main() -> None:
         for tag in str(value).split("|")
         if tag.strip()
     })
-    preferences_path = items_path.parent.parent / "user_preferences.json"
+    data_dir = items_path.parent.parent
     try:
-        initialize_preferences_from_train_user(
-            preferences_path, games, items_path.parent.parent
-        )
-        saved_tags = load_preferences(preferences_path)
-    except (FileNotFoundError, OSError, ValueError, KeyError) as error:
-        st.error(f"Không thể đọc sở thích đã lưu: {error}")
+        train_interactions = load_train_interactions(str(data_dir))
+        demo_accounts = load_demo_accounts(DEMO_ACCOUNTS_PATH, data_dir.name)
+    except (FileNotFoundError, OSError, ValueError) as error:
+        st.error(f"Không thể tải tài khoản demo: {error}")
         st.stop()
 
-    if not st.session_state.get("preferences_survey_completed", False):
-        _show_preferences_survey(tag_options, saved_tags or [], preferences_path)
+    role = st.session_state.get("role")
+    if role not in (ROLE_RETURNING, ROLE_NEW):
+        if st.session_state.get("auth_page") == "register":
+            _show_register(demo_accounts)
+        else:
+            _show_login(demo_accounts)
         st.stop()
+    account_u_idx = st.session_state.get("account_u_idx")
+    _show_account_bar(role, st.session_state.get("username", ""), account_u_idx)
 
+    saved_tags: list[str] = []
+    if role == ROLE_NEW:
+        tags = st.session_state.get("user_preferences")
+        if tags is None or st.session_state.get("edit_favorite_tags"):
+            _show_favorite_tags_dialog(tag_options, tags or [])
+            st.stop()
+        saved_tags = list(tags)
+        mode_options = ((MODE_CONTENT_ALL, MODE_CONTENT_NEW) if saved_tags
+                        else (MODE_POPULAR_RANDOM,))
+    else:
+        mode_options = (MODE_ITEMKNN, MODE_CONTENT_NEW)
+
+    if st.session_state.get("recommendation_mode") not in mode_options:
+        st.session_state.recommendation_mode = mode_options[0]
     recommendation_mode = st.selectbox(
         "Phương thức gợi ý",
-        ("ItemKNN · toàn bộ game", "ContentBased · game mới phát hành"),
+        mode_options,
         key="recommendation_mode",
     )
+
     new_release_cutoff = 0
     try:
-        if recommendation_mode == "ItemKNN · toàn bộ game":
-            recommender = load_itemknn_recommender(
-                str(items_path.parent.parent), len(games)
-            )
-            profile_item_ids = load_user_profile(
-                Path(__file__).with_name("user_interactions.json"),
-                games,
-                items_path.parent.parent.name,
-            )
+        if role == ROLE_RETURNING:
+            # Hồ sơ = lịch sử THẬT của người chơi trong tập train.
+            profile_item_ids = user_history(train_interactions, int(account_u_idx))
+        elif saved_tags:
+            profile_item_ids = item_ids_matching_tags(games, saved_tags)
         else:
-            recommender = load_content_based(
-                str(items_path), str(items_path.parent.parent)
-            )
-            profile_item_ids = item_ids_matching_tags(
-                games, saved_tags or []
-            )
-            new_release_cutoff = load_new_release_cutoff(
-                items_path.parent.parent
-            )
+            profile_item_ids = np.empty(0, dtype=np.int64)   # không có hồ sơ
+        recommender = None
+        if recommendation_mode == MODE_POPULAR_RANDOM:
+            pass                                           # không cần mô hình
+        elif recommendation_mode == MODE_ITEMKNN:
+            recommender = load_itemknn_recommender(str(data_dir), len(games))
+        else:
+            recommender = load_content_based(str(items_path), str(data_dir))
+            if recommendation_mode == MODE_CONTENT_NEW:
+                new_release_cutoff = load_new_release_cutoff(data_dir)
     except (FileNotFoundError, OSError, RuntimeError, ValueError, KeyError) as error:
         st.error(f"Không thể khởi tạo mô hình gợi ý: {error}")
         st.stop()
 
-    if recommendation_mode == "ContentBased · game mới phát hành":
-        if not profile_item_ids.size:
-            st.error(
-                "Các tag sở thích đã lưu không khớp với game nào trong catalog. "
-                "Hãy cập nhật tag trong khảo sát."
+    if recommendation_mode != MODE_POPULAR_RANDOM and not profile_item_ids.size:
+        st.error(
+            "Các chủ đề đã chọn không khớp với game nào trong catalog. "
+            "Hãy bấm *Đổi chủ đề yêu thích* để chọn lại."
+        )
+        st.stop()
+
+    if role == ROLE_RETURNING:
+        with st.expander(f"Lịch sử chơi của người chơi #{account_u_idx} "
+                         f"({len(profile_item_ids)} game)"):
+            history = games.set_index("i_idx").loc[profile_item_ids]
+            hours = (train_interactions.loc[train_interactions["u_idx"].eq(account_u_idx)]
+                     .groupby("i_idx")["hours"].max())
+            st.dataframe(
+                pd.DataFrame({
+                    "Game": history["title"].to_numpy(),
+                    "Giờ chơi": hours.reindex(profile_item_ids).round(1).to_numpy(),
+                    "Tag": history["tags"].fillna("").str.split("|").str[:3]
+                    .str.join(", ").to_numpy(),
+                }),
+                hide_index=True,
+                use_container_width=True,
             )
-            st.stop()
+
+    if recommendation_mode == MODE_ITEMKNN:
         st.caption(
-            "ContentBased xếp hạng game phát hành từ mốc train trở đi, dựa trên "
-            "tag sở thích đã lưu và nội dung game."
+            "ItemKNN (lọc cộng tác) xếp hạng toàn catalog theo độ tương đồng với các "
+            "game trong lịch sử; game đã chơi không được gợi ý lại."
+        )
+    elif recommendation_mode == MODE_POPULAR_RANDOM:
+        st.caption(
+            "Bạn chưa chọn chủ đề yêu thích và chưa có lịch sử chơi, nên hệ thống không "
+            "có gì để cá nhân hóa. 100 game phổ biến nhất được xếp ngẫu nhiên có trọng "
+            "số theo độ phổ biến (game càng nhiều người chơi càng dễ đứng đầu, mỗi lần "
+            "đăng nhập một thứ tự khác); sau đó là các game còn lại."
+        )
+    elif recommendation_mode == MODE_CONTENT_ALL:
+        st.caption(
+            "Người dùng mới chưa có lịch sử nên lọc cộng tác không dùng được. "
+            "ContentBased xếp hạng toàn catalog theo nội dung của các game khớp tag "
+            "bạn đã chọn."
         )
     else:
         st.caption(
-            "ItemKNN xếp hạng toàn catalog từ profile tương tác cố định; "
-            "game trong profile nằm cuối và game thiếu mô tả nằm cuối danh sách."
+            "ContentBased xếp hạng các game phát hành từ mốc train trở đi — nhóm game "
+            "lọc cộng tác chưa có dữ liệu — dựa trên "
+            + ("lịch sử chơi." if role == ROLE_RETURNING else "tag bạn đã chọn.")
         )
 
     selected_app_id = st.session_state.get("selected_game_app_id")
@@ -700,12 +1084,22 @@ def main() -> None:
         st.session_state.page_number = 0
         st.session_state.browse_filters = active_filters
 
-    if recommendation_mode == "ItemKNN · toàn bộ game":
+    if recommendation_mode == MODE_ITEMKNN:
         results = recommend_games_from_profile(
             recommender,
             games,
             profile_item_ids,
+            exclude_profile=True,
         )
+    elif recommendation_mode == MODE_CONTENT_ALL:
+        results = recommend_all_content_based(recommender, games, profile_item_ids)
+    elif recommendation_mode == MODE_POPULAR_RANDOM:
+        popularity = np.bincount(train_interactions["i_idx"].to_numpy(),
+                                 minlength=len(games))
+        order = popularity_weighted_order(
+            popularity, int(st.session_state.get("popular_seed", DEMO_ACCOUNT_SEED))
+        )
+        results = games.set_index("i_idx").loc[order].reset_index()
     else:
         results = recommend_new_releases_content_based(
             recommender,

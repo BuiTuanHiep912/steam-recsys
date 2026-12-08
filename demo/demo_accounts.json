@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "catalogs": {
+    "data": [
+      {
+        "username": "nguoichoi01",
+        "password": "steam01",
+        "u_idx": 14215,
+        "n_games": 15,
+        "top_tags": "Singleplayer, 2D, Adventure"
+      },
+      {
+        "username": "nguoichoi02",
+        "password": "steam02",
+        "u_idx": 71008,
+        "n_games": 10,
+        "top_tags": "Action, Multiplayer, 3D"
+      },
+      {
+        "username": "nguoichoi03",
+        "password": "steam03",
+        "u_idx": 71939,
+        "n_games": 17,
+        "top_tags": "Action, Singleplayer, Indie"
+      },
+      {
+        "username": "nguoichoi04",
+        "password": "steam04",
+        "u_idx": 106315,
+        "n_games": 9,
+        "top_tags": "Action, Adventure, First-Person"
+      },
+      {
+        "username": "nguoichoi05",
+        "password": "steam05",
+        "u_idx": 125267,
+        "n_games": 29,
+        "top_tags": "Singleplayer, Action, Adventure"
+      },
+      {
+        "username": "nguoichoi06",
+        "password": "steam06",
+        "u_idx": 138926,
+        "n_games": 11,
+        "top_tags": "Action, First-Person, Free to Play"
+      }
+    ],
+    "data_fake": [
+      {
+        "username": "nguoichoi01",
+        "password": "steam01",
+        "u_idx": 54,
+        "n_games": 19,
+        "top_tags": "Cozy, Crafting, Farming Sim"
+      },
+      {
+        "username": "nguoichoi02",
+        "password": "steam02",
+        "u_idx": 232,
+        "n_games": 19,
+        "top_tags": "Multiplayer, Team-Based, Competitive"
+      },
+      {
+        "username": "nguoichoi03",
+        "password": "steam03",
+        "u_idx": 235,
+        "n_games": 14,
+        "top_tags": "Action, Difficult, Indie"
+      },
+      {
+        "username": "nguoichoi04",
+        "password": "steam04",
+        "u_idx": 337,
+        "n_games": 10,
+        "top_tags": "Multiplayer, Team-Based, Competitive"
+      },
+      {
+        "username": "nguoichoi05",
+        "password": "steam05",
+        "u_idx": 385,
+        "n_games": 13,
+        "top_tags": "Pixel Graphics, Action, Difficult"
+      },
+      {
+        "username": "nguoichoi06",
+        "password": "steam06",
+        "u_idx": 425,
+        "n_games": 13,
+        "top_tags": "Difficult, Indie, Pixel Graphics"
+      }
+    ]
+  }
+}
