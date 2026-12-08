@@ -30,6 +30,20 @@ RAW_DTYPES = {
 READ_CHUNK_SIZE = 1_000_000
 
 
+def datetime_to_unix_seconds(
+    series: pd.Series, errors: str = "raise"
+) -> pd.Series:
+    """Chuyển datetime sang Unix seconds, độc lập với resolution ns/us/ms/s."""
+    dates = pd.to_datetime(series, errors=errors, utc=True)
+    unit = getattr(dates.dtype, "unit", "ns")
+    divisors = {"s": 1, "ms": 1_000, "us": 1_000_000, "ns": 1_000_000_000}
+    if unit not in divisors:
+        raise ValueError(f"Không hỗ trợ datetime resolution {unit!r}")
+    raw = dates.astype("int64")
+    seconds = raw // divisors[unit]
+    return seconds.where(~dates.isna(), -1).astype("int64")
+
+
 def load_raw(raw_dir: Path, dtypes: dict | None = None) -> pd.DataFrame:
     """Đọc từng khối, chỉ giữ cột cần thiết và giảm bộ nhớ nhờ dtype tường minh."""
     path = raw_dir / "recommendations.csv"
@@ -178,11 +192,9 @@ def build_items(raw_dir: Path, keep_app_ids: np.ndarray) -> pd.DataFrame:
     if games["title"].isna().any():
         raise ValueError("games.csv thiếu title cho game còn lại sau lọc")
 
-    games["date_release"] = pd.to_datetime(
-        games["date_release"], errors="coerce", utc=True
+    games["date_release"] = datetime_to_unix_seconds(
+        games["date_release"], errors="coerce"
     )
-    release_ts = to_unix_seconds(games["date_release"])
-    games["date_release"] = release_ts.fillna(-1).astype("int64")
 
     metadata = {}
     metadata_path = raw_dir / "games_metadata.json"
@@ -313,7 +325,7 @@ def main(config_path: str) -> None:
     maps["i_idx_to_title"] = items.sort_values("i_idx")["title"].tolist()
     maps["seed"] = int(config.get("seed", 42))
 
-    timestamps = to_unix_seconds(indexed["date"])
+    timestamps = datetime_to_unix_seconds(indexed["date"])
     if indexed["hours"].isna().any() or (indexed["hours"] < 0).any():
         raise ValueError("recommendations.csv chứa hours trống hoặc âm")
     interactions = pd.DataFrame({
