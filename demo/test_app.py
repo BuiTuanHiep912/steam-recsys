@@ -3,15 +3,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from scipy.sparse import csr_matrix
 
 from demo.app import (
     _release_date,
     filter_games,
+    initialize_preferences_from_train_user,
     load_games,
     load_preferences,
     load_recommendation_counts,
+    load_user_profile,
     paginate_games,
+    recommend_games_from_profile,
     save_preferences,
     select_games,
 )
@@ -67,6 +72,72 @@ class GameSelectionTests(unittest.TestCase):
         selected = select_games(self.games, sort_newest=True)
 
         self.assertEqual(selected["date_release"].tolist(), list(range(11, 1, -1)))
+
+    def test_fixed_profile_app_ids_map_to_catalog_item_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "user_interactions.json"
+            path.write_text(
+                json.dumps({
+                    "schema_version": 1,
+                    "catalogs": {"data_fake": {"app_ids": [123, 456]}},
+                }),
+                encoding="utf-8",
+            )
+            games = pd.DataFrame({
+                "app_id": [456, 123],
+                "i_idx": [8, 3],
+            })
+
+            item_ids = load_user_profile(path, games, "data_fake")
+
+        self.assertEqual(item_ids.tolist(), [3, 8])
+
+    def test_itemknn_ranks_full_catalog_and_places_profile_games_last(self):
+        games = pd.DataFrame({
+            "i_idx": [0, 1, 2, 3],
+            "title": ["Seed A", "Game B", "Seed C", "Game D"],
+            "description": ["Seed description", "B description", "C description", "D description"],
+        })
+        similarity = csr_matrix([
+            [0.0, 0.4, 0.0, 0.8],
+            [0.1, 0.0, 0.2, 0.1],
+            [0.0, 0.1, 0.0, 0.0],
+            [0.2, 0.0, 0.0, 0.0],
+        ])
+
+        class FakeRecommender:
+            n_items = 4
+            sim = similarity
+
+        selected = recommend_games_from_profile(
+            FakeRecommender(), games, np.array([0])
+        )
+
+        self.assertEqual(selected["i_idx"].tolist(), [3, 1, 2, 0])
+
+    def test_games_without_descriptions_are_placed_after_described_games(self):
+        games = pd.DataFrame({
+            "i_idx": [0, 1, 2, 3, 4],
+            "title": ["Seed", "No description A", "Described", "No description B", "No description C"],
+            "description": ["Seed details", "", "Game details", None, "   "],
+        })
+        similarity = csr_matrix([
+            [0.0, 0.9, 0.5, 0.7, 0.1],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+        ])
+
+        class FakeRecommender:
+            n_items = 5
+            sim = similarity
+
+        selected = recommend_games_from_profile(
+            FakeRecommender(), games, np.array([0])
+        )
+
+        self.assertEqual(selected["i_idx"].tolist(), [2, 0, 1, 3, 4])
 
     def test_pagination_returns_ten_rows_and_clamps_page_number(self):
         ordered = select_games(self.games, limit=None)
@@ -127,6 +198,44 @@ class GameSelectionTests(unittest.TestCase):
         self.assertEqual(metadata["schema_version"], 1)
         self.assertEqual(metadata["favorite_tags"], ["Action", "RPG"])
         self.assertIn("updated_at", metadata)
+
+    def test_missing_preferences_are_initialized_from_first_train_user(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            splits_dir = data_dir / "splits"
+            splits_dir.mkdir()
+            pd.DataFrame({
+                "u_idx": [5, 2, 2, 5],
+                "i_idx": [2, 0, 1, 3],
+            }).to_parquet(splits_dir / "train.parquet")
+            games = pd.DataFrame({
+                "i_idx": [0, 1, 2, 3],
+                "app_id": [100, 101, 102, 103],
+                "tags": ["Action|RPG", "Adventure", "Puzzle", "Strategy"],
+            })
+            path = data_dir / "user_preferences.json"
+
+            initialize_preferences_from_train_user(path, games, data_dir)
+
+            metadata = json.loads(path.read_text(encoding="utf-8"))
+
+        self.assertEqual(metadata["source_user_idx"], 2)
+        self.assertEqual(metadata["source_app_ids"], [100, 101])
+        self.assertEqual(metadata["favorite_tags"], ["Action", "Adventure", "RPG"])
+
+    def test_existing_survey_preferences_are_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_dir = Path(directory)
+            path = data_dir / "user_preferences.json"
+            save_preferences(path, ["Visual Novel"])
+
+            initialize_preferences_from_train_user(
+                path,
+                pd.DataFrame(),
+                data_dir,
+            )
+
+            self.assertEqual(load_preferences(path), ["Visual Novel"])
 
     def test_recommendation_counts_fall_back_to_all_splits(self):
         with tempfile.TemporaryDirectory() as directory:

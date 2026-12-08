@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "profile_id": "fixed_demo_user",
+  "catalogs": {
+    "data": {
+      "source_u_idx": 0,
+      "app_ids": [
+        509980,
+        239030,
+        246900,
+        1174180,
+        301640,
+        1302240,
+        4500
+      ]
+    },
+    "data_fake": {
+      "source_u_idx": 0,
+      "app_ids": [
+        100217,
+        100196,
+        100406,
+        100021,
+        100322,
+        100224,
+        100896
+      ]
+    }
+  }
+}

@@ -7,8 +7,11 @@ from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import streamlit as st
+
+from src.models.knn import ItemKNN
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +69,109 @@ def load_recommendation_counts(data_dir: str) -> pd.Series:
     )
 
 
+def _training_interactions_path(data_root: Path) -> Path:
+    for path in (
+        data_root / "splits" / "train.parquet",
+        data_root / "interim" / "interactions.parquet",
+    ):
+        if path.is_file():
+            return path
+    raise FileNotFoundError(
+        f"Không tìm thấy train.parquet hoặc interactions.parquet trong {data_root}."
+    )
+
+
+@st.cache_resource(show_spinner="Đang tải mô hình ItemKNN...")
+def load_itemknn_recommender(data_dir: str, n_items: int) -> ItemKNN:
+    """Fit ItemKNN from training interactions."""
+    data_root = Path(data_dir)
+    train_path = _training_interactions_path(data_root)
+    train = pd.read_parquet(train_path, columns=["u_idx", "i_idx"])
+    if train.empty:
+        raise ValueError(
+            f"Tập tương tác dùng để huấn luyện ItemKNN đang trống: {train_path}"
+        )
+    maps_path = data_root / "interim" / "maps.json"
+    if maps_path.is_file():
+        maps = json.loads(maps_path.read_text(encoding="utf-8"))
+        n_users = int(maps["n_users"])
+    else:
+        n_users = int(train["u_idx"].max()) + 1
+    recommender = ItemKNN(n_users, n_items, k_neighbors=200)
+    recommender.fit(train)
+    return recommender
+
+
+def initialize_preferences_from_train_user(
+    path: Path,
+    games: pd.DataFrame,
+    data_dir: Path,
+) -> None:
+    """Create initial preferences from the first train user's interacted games."""
+    if path.exists():
+        return
+
+    train_path = _training_interactions_path(data_dir)
+    train = pd.read_parquet(train_path, columns=["u_idx", "i_idx"])
+    if train.empty:
+        raise ValueError(f"Tập tương tác huấn luyện đang trống: {train_path}")
+    first_user = int(train["u_idx"].min())
+    item_ids = np.sort(
+        train.loc[train["u_idx"].eq(first_user), "i_idx"].unique()
+    )
+    games_by_id = games.set_index("i_idx")
+    source_games = games_by_id.loc[item_ids]
+    favorite_tags = sorted({
+        tag.strip()
+        for value in source_games["tags"].dropna()
+        for tag in str(value).split("|")
+        if tag.strip()
+    })
+    metadata = {
+        "schema_version": PREFERENCES_SCHEMA_VERSION,
+        "favorite_tags": favorite_tags,
+        "source": "first_train_user",
+        "source_user_idx": first_user,
+        "source_app_ids": source_games["app_id"].astype(int).tolist(),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def load_user_profile(path: Path, games: pd.DataFrame, catalog: str) -> np.ndarray:
+    """Load fixed profile app_ids and map them to this catalog's i_idx values."""
+    profile = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(profile, dict) or profile.get("schema_version") != 1:
+        raise ValueError(f"Profile tương tác không đúng định dạng: {path}")
+    catalogs = profile.get("catalogs")
+    if not isinstance(catalogs, dict) or catalog not in catalogs:
+        raise ValueError(f"Profile không có tương tác cho bộ dữ liệu {catalog}.")
+    catalog_profile = catalogs[catalog]
+    if not isinstance(catalog_profile, dict):
+        raise ValueError(f"Profile catalog {catalog} không đúng định dạng.")
+    app_ids = catalog_profile.get("app_ids")
+    if not isinstance(app_ids, list) or not app_ids or any(
+        not isinstance(app_id, int) or isinstance(app_id, bool)
+        for app_id in app_ids
+    ):
+        raise ValueError(f"Danh sách app_id trong profile {catalog} không hợp lệ.")
+    if len(set(app_ids)) != len(app_ids):
+        raise ValueError(f"Danh sách app_id trong profile {catalog} bị trùng.")
+
+    item_ids_by_app_id = games.set_index("app_id")["i_idx"]
+    missing = [app_id for app_id in app_ids if app_id not in item_ids_by_app_id.index]
+    if missing:
+        raise ValueError(
+            f"{len(missing)} app_id trong profile không có trong catalog {catalog}: "
+            f"{missing[:5]}"
+        )
+    return item_ids_by_app_id.loc[app_ids].to_numpy(dtype=np.int64)
+
+
 def load_preferences(path: Path) -> list[str] | None:
     if not path.is_file():
         return None
@@ -114,6 +220,43 @@ def select_games(
             "date_release", ascending=False, kind="stable"
         )
     return selected if limit is None else selected.head(limit)
+
+
+def recommend_games_from_profile(
+    recommender: ItemKNN,
+    games: pd.DataFrame,
+    profile_item_ids: np.ndarray,
+) -> pd.DataFrame:
+    """Rank the full catalog by ItemKNN score, placing profile games last."""
+    profile_item_ids = np.asarray(profile_item_ids, dtype=np.int64).ravel()
+    if not profile_item_ids.size:
+        raise ValueError("Profile phải có ít nhất một game đã tương tác.")
+    if recommender.sim is None:
+        raise RuntimeError("ItemKNN phải được fit trước khi tạo gợi ý.")
+    if (
+        profile_item_ids.min() < 0
+        or profile_item_ids.max() >= recommender.n_items
+    ):
+        raise ValueError("i_idx trong profile nằm ngoài catalog ItemKNN.")
+    scores = np.asarray(
+        recommender.sim[profile_item_ids].sum(axis=0)
+    ).ravel()
+    scores[profile_item_ids] = -np.inf
+    item_ids = np.argsort(-scores, kind="stable")
+    ranked = games.set_index("i_idx").loc[item_ids].reset_index()
+    has_description = (
+        ranked["description"]
+        .fillna("")
+        .astype("string")
+        .str.strip()
+        .ne("")
+    )
+    ranked["_has_description"] = has_description
+    return (
+        ranked.sort_values("_has_description", ascending=False, kind="stable")
+        .drop(columns="_has_description")
+        .reset_index(drop=True)
+    )
 
 
 def paginate_games(
@@ -360,14 +503,31 @@ def main() -> None:
     })
     preferences_path = items_path.parent.parent / "user_preferences.json"
     try:
+        initialize_preferences_from_train_user(
+            preferences_path, games, items_path.parent.parent
+        )
         saved_tags = load_preferences(preferences_path)
-    except (OSError, ValueError) as error:
+    except (FileNotFoundError, OSError, ValueError, KeyError) as error:
         st.error(f"Không thể đọc sở thích đã lưu: {error}")
         st.stop()
 
     if not st.session_state.get("preferences_survey_completed", False):
         _show_preferences_survey(tag_options, saved_tags or [], preferences_path)
         st.stop()
+
+    try:
+        recommender = load_itemknn_recommender(
+            str(items_path.parent.parent), len(games)
+        )
+        profile_item_ids = load_user_profile(
+            Path(__file__).with_name("user_interactions.json"),
+            games,
+            items_path.parent.parent.name,
+        )
+    except (FileNotFoundError, OSError, RuntimeError, ValueError, KeyError) as error:
+        st.error(f"Không thể khởi tạo gợi ý ItemKNN: {error}")
+        st.stop()
+    
 
     selected_app_id = st.session_state.get("selected_game_app_id")
     if selected_app_id is not None:
@@ -390,21 +550,11 @@ def main() -> None:
                     int(counts.get(int(game["i_idx"]), 0)),
                 )
 
-    search_col, sort_col = st.columns([3, 1])
-    with search_col:
-        query = st.text_input(
-            "Tìm game",
-            placeholder="Nhập tên game, ví dụ: Counter-Strike",
-            label_visibility="collapsed",
-            key="game_search",
-        )
-    with sort_col:
-        sort_option = st.selectbox(
-            "Sắp xếp",
-            ("Mới phát hành", "Thứ tự dataset"),
-            label_visibility="collapsed",
-            key="game_sort",
-        )
+    query = st.text_input(
+        "Tìm trong các gợi ý",
+        placeholder="Nhập tên game, ví dụ: Counter-Strike",
+        key="game_search",
+    )
 
     tag_filter_col, price_filter_col = st.columns([2, 1])
     with tag_filter_col:
@@ -440,7 +590,6 @@ def main() -> None:
         st.session_state.page_number = 0
     active_filters = (
         query.strip(),
-        sort_option,
         tuple(sorted(selected_tags)),
         price_range,
     )
@@ -448,12 +597,12 @@ def main() -> None:
         st.session_state.page_number = 0
         st.session_state.browse_filters = active_filters
 
-    results = select_games(
+    results = recommend_games_from_profile(
+        recommender,
         games,
-        query=query,
-        sort_newest=sort_option == "Mới phát hành",
-        limit=None,
+        profile_item_ids,
     )
+    results = select_games(results, query=query, sort_newest=False, limit=None)
     results = filter_games(results, selected_tags, price_range)
     total_games = len(results)
     page_results, page_number, total_pages = paginate_games(
