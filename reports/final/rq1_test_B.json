@@ -1,0 +1,23 @@
+{
+  "model": "WMF",
+  "data": "data",
+  "split": "test",
+  "train_set": "train+valid",
+  "scheme": "capped",
+  "alpha": 10.0,
+  "factors": 64,
+  "regularization": 0.05,
+  "iterations": 20,
+  "seed": 42,
+  "cap_hours": 100,
+  "fit_seconds": 26.1,
+  "ndcg@10": 0.04615111408461103,
+  "recall@10": 0.07165187009797948,
+  "ndcg@20": 0.05969075536517829,
+  "recall@20": 0.11451867715545927,
+  "mrr": 0.06581065055903254,
+  "coverage@10": 0.11577517162471396,
+  "novelty@10": 5.750631343935863,
+  "config_file": "config_rq1_20261208_171746.yaml",
+  "timestamp": "2026-12-08T17:19:00"
+}
