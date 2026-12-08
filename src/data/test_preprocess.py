@@ -120,5 +120,30 @@ class PreprocessTests(unittest.TestCase):
         self.assertEqual(stats["sparsity"].iloc[1], 0.5)
 
 
+    def test_to_unix_seconds_independent_of_storage_unit(self):
+        # pandas 3 có thể lưu datetime ở micro giây; kết quả phải luôn là GIÂY.
+        from src.data.preprocess import to_unix_seconds
+        dates = pd.to_datetime(pd.Series(["2021-01-01", None]), utc=True)
+        for unit in ("s", "ms", "us", "ns"):
+            out = to_unix_seconds(dates.dt.as_unit(unit))
+            self.assertEqual(out.iloc[0], 1_609_459_200)
+            self.assertTrue(pd.isna(out.iloc[1]))
+
+    def test_content_stats_counts_items_and_interactions(self):
+        # 3 game: game 1 thiếu nội dung (tags rỗng, description = title) và chiếm
+        # 3/4 tương tác; game 2 không có tags nhưng có mô tả thật -> không tính.
+        from src.data.preprocess import content_stats
+        items = pd.DataFrame({
+            "i_idx": [0, 1, 2],
+            "title": ["A", "B", "C"],
+            "tags": ["RPG", "", ""],
+            "description": ["mô tả", "B", "mô tả C"],
+        })
+        inter = pd.DataFrame({"i_idx": [0, 1, 1, 1]})
+        st = content_stats(items, inter).set_index("metric")["value"]
+        self.assertEqual(st["items_no_tags"], 2)
+        self.assertEqual(st["items_no_content"], 1)
+        self.assertAlmostEqual(st["share_interactions_no_content"], 0.75)
+
 if __name__ == "__main__":
     unittest.main()
