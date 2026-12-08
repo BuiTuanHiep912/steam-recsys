@@ -1,0 +1,319 @@
+##### VALID
+học trên train (2,334,700 dòng), chấm valid (291,434 dòng)
+
+## 1. Thiên lệch phổ biến (top-10)
+
+MostPopular
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      182      0.013              0.333      1.0
+    giữa      724      0.052              0.333      0.0
+đuôi dài    13078      0.935              0.333      0.0
+
+ItemKNN
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      182      0.013              0.333    0.720
+    giữa      724      0.052              0.333    0.122
+đuôi dài    13078      0.935              0.333    0.157
+
+WMF
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      182      0.013              0.333    0.597
+    giữa      724      0.052              0.333    0.377
+đuôi dài    13078      0.935              0.333    0.026
+
+## 2. Đọc thử gợi ý
+=== user 127888 — 28 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+        3.8h  ASTRONEER  []
+        3.0h  Striving for Light  [Early Access|Action RPG|Hack and Slash|Action Roguelike|Roguelite|RPG|Dungeon Crawler|Perma Death|Roguelike|Action-Adventure|Procedural Generation|Isometric|Loot|Fantasy|Action|Casual|Hand-drawn|Adventure|Indie|Singleplayer]
+        2.9h  Gibbon: Beyond the Trees  [Nature|Emotional|Story Rich|Atmospheric|Hand-drawn|Colorful|Exploration|Indie|2D Platformer|Family Friendly|Action-Adventure|Singleplayer|Platformer|2D|Cute|Casual|Relaxing|Narration|Adventure|Action]
+        2.6h  Obsidian Prince  [Turn-Based Tactics|Dungeon Crawler|Roguelite|Roguelike|Turn-Based Combat|RPG|Roguelike Deckbuilder|Base Building|Strategy|Character Customization|Fantasy|Turn-Based Strategy|Turn-Based|Grid-Based Movement|Singleplayer|Choices Matter|Tactical|Board Game|Adventure|Deckbuilding]
+        2.6h  Labyrinth City: Pierre the Maze Detective  [Adventure|Hidden Object|Casual|Colorful|Cartoon|Puzzle|Hand-drawn|Exploration|2.5D|Singleplayer|Indie|Comic Book|Stylized|Collectathon|Cute|Creature Collector|Controller|Linear|Narration]
+        1.8h  Celeste  []
+        1.8h  Firegirl: Hack 'n Splash Rescue DX  [Roguelike|Platformer|Procedural Generation|Singleplayer|Replay Value|Pixel Graphics|Adventure|Roguelite|Action|Indie|Action Roguelike|Arcade|Character Customization|2.5D|Action-Adventure|Roguevania|Female Protagonist|Story Rich|Colorful|2D]
+        1.6h  TyranoBuilder Visual Novel Studio  [Visual Novel|Game Development|Software|Utilities|Anime|Horror]
+        1.2h  Say No! More  [Indie|Funny|Comedy|Casual|Singleplayer|Cute|Colorful|Satire|Experimental|Adventure|Action|Beat 'em up|Action-Adventure|Arcade|On-Rails Shooter|Cartoon|Cartoony|Third-Person Shooter|Pixel Graphics|Stylized]
+        1.2h  Overboard!  [Adventure|Interactive Fiction|Detective|Puzzle|Choose Your Own Adventure|Hand-drawn|Conversation|Dark Comedy|Choices Matter|Comedy|Female Protagonist|Historical|Text-Based|Visual Novel|Comic Book|Replay Value|Mystery|2D|Minimalist|Drama]
+  GỢI Ý top-10 của WMF:
+     1. Spiritfarer®: Farewell Edition  [Emotional|Story Rich|Indie|Management|Building|Adventure|Hand-drawn|Female Protagonist|Exploration|Relaxing|Platformer|Atmospheric|Local Co-Op|Crafting|Co-op|Funny|Simulation|Cartoony|Farming Sim|Fishing]
+     2. Cuphead  []
+     3. It Takes Two  []
+     4. Hollow Knight  []
+     5. Satisfactory  []
+     6. Stray  []
+     7. Death's Door  [Action|Adventure|RPG|Action-Adventure|Action RPG|Hack and Slash|Exploration|Isometric|Dungeon Crawler|Souls-like|3D Platformer|3D|Colorful|Dark Fantasy|Indie|Third Person|Singleplayer|Metroidvania|Fantasy|Combat]
+     8. TUNIC  []
+     9. ENDER LILIES: Quietus of the Knights  [Metroidvania|Female Protagonist|Souls-like|Dark Fantasy|Singleplayer|Atmospheric|Great Soundtrack|2D|Difficult|Indie|Multiple Endings|Dark|Post-apocalyptic|Action RPG|Medieval|Action|Hand-drawn|Anime|Dragons|Zombies]
+    10. Eastward  [Pixel Graphics|Story Rich|Action RPG|Adventure|Singleplayer|Atmospheric|RPG|JRPG|Action|Post-apocalyptic|Soundtrack|2D|Cute|Female Protagonist|Dark|Relaxing|Mature|Comedy|Indie|Casual]
+=== user 93757 — 9 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      617.1h  Apex Legends™  []
+      107.7h  FINAL FANTASY XIV Online  []
+       60.9h  PixARK  [Survival|Adventure|Open World|Massively Multiplayer|Multiplayer|Sandbox|Dinosaurs|RPG|Action|Pixel Graphics|Casual|Strategy|Crafting|Building|Voxel|Early Access|Base Building|Magic|FPS|Singleplayer]
+       53.6h  No Man's Sky  []
+       30.8h  Space Engineers  []
+       28.7h  Conan Exiles  []
+       26.6h  ASTRONEER  []
+        4.1h  Raft  []
+        1.5h  Who's Your Daddy?!  []
+  GỢI Ý top-10 của WMF:
+     1. ARK: Survival Evolved  []
+     2. Satisfactory  []
+     3. Rust  []
+     4. The Forest  []
+     5. 7 Days to Die  []
+     6. Scrap Mechanic  []
+     7. Slime Rancher  []
+     8. Green Hell  []
+     9. Grounded  []
+    10. Dyson Sphere Program  []
+=== user 134781 — 5 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      536.2h  Deep Rock Galactic  []
+      115.2h  Forza Horizon 5  []
+       69.8h  Wreckfest  []
+       63.7h  Dinkum  []
+        3.7h  Metro 2033 Redux  [Post-apocalyptic|FPS|Atmospheric|Story Rich|Action|Horror|Singleplayer|First-Person|Shooter|Stealth|Survival Horror|Based On A Novel|Adventure|Survival|Remake|Multiplayer|Gore|Mature|Classic|Open World]
+  GỢI Ý top-10 của WMF:
+     1. Valheim  []
+     2. Dying Light  []
+     3. Satisfactory  []
+     4. MONSTER HUNTER RISE  []
+     5. SnowRunner  []
+     6. Core Keeper  []
+     7. Metro: Last Light Redux  [Post-apocalyptic|FPS|Atmospheric|Action|Story Rich|Horror|Singleplayer|First-Person|Shooter|Stealth|Survival|Based On A Novel|Adventure|Survival Horror|Remake|Nudity|Sci-fi|Difficult|Multiplayer|Open World]
+     8. Cookie Clicker  [Clicker|Idler|Casual|Indie|Pixel Graphics|Management|Collectathon|Economy|Funny|Memes|Strategy|Building|Resource Management|2D|Comedy|Simulation|Colorful|Touch-Friendly|Horror|Singleplayer]
+     9. V Rising  []
+    10. American Truck Simulator  []
+=== user 62830 — 36 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      149.7h  MONSTER HUNTER RISE  []
+       42.3h  Mass Effect™ Legendary Edition  []
+       37.5h  Dying Light 2 Stay Human  []
+       37.4h  Dragon's Dogma: Dark Arisen  [RPG|Open World|Character Customization|Fantasy|Action|Adventure|Singleplayer|Action RPG|Dragons|Third Person|Dark Fantasy|Magic|Exploration|Atmospheric|Great Soundtrack|Story Rich|Difficult|JRPG|Multiplayer|Hack and Slash]
+       35.3h  XCOM® 2  []
+       34.1h  Prey  [Sci-fi|Space|Immersive Sim|Singleplayer|Atmospheric|Horror|FPS|First-Person|Story Rich|Exploration|Action|Aliens|Futuristic|Survival Horror|Stealth|Adventure|RPG|Psychological Horror|Open World|Great Soundtrack]
+       34.0h  Back 4 Blood  []
+       30.7h  Rune Factory 4 Special  [RPG|Farming Sim|Adventure|Romance|Fantasy|Anime|Creature Collector|Magic|3D|Combat|Fishing|Party-Based RPG|Crafting|Cute|Story Rich|Singleplayer|Farming|Isometric|Dating Sim|JRPG]
+       29.2h  Yakuza 3 Remastered  [Action|Adventure|Beat 'em up|Open World|RPG|Story Rich|Action RPG|Third Person|JRPG|Crime|Drama|Violent|Comedy|Sexual Content|Singleplayer|Funny|Combat|Anime|Great Soundtrack|Action-Adventure]
+       27.0h  DEATH STRANDING DIRECTOR'S CUT  [Story Rich|Open World|Walking Simulator|Adventure|Atmospheric|Action|Exploration|Singleplayer|Great Soundtrack|Third Person|Cinematic|Post-apocalyptic|Sci-fi|Action-Adventure|Horror|Relaxing|Combat|Multiplayer|Third-Person Shooter|Stealth]
+  GỢI Ý top-10 của WMF:
+     1. Yakuza: Like a Dragon  [RPG|Adventure|Action|JRPG|Turn-Based Combat|Turn-Based|Story Rich|Open World|Singleplayer|Funny|Crime|Great Soundtrack|Violent|Comedy|Sexual Content|Minigames|Drama|Nudity|Third Person|Anime]
+     2. FINAL FANTASY VII REMAKE INTERGRADE  []
+     3. NieR Replicant™ ver.1.22474487139...  [Great Soundtrack|Story Rich|Action|RPG|Adventure|JRPG|Singleplayer|Hack and Slash|Atmospheric|Post-apocalyptic|Anime|Cult Classic|Nudity|Dark Fantasy|Bullet Hell|Action RPG|Violent|Magic|Character Action Game|Dark Humor]
+     4. Persona® 5 Strikers  [Anime|JRPG|Great Soundtrack|Hack and Slash|Adventure|Story Rich|RPG|Singleplayer|Action|Action-Adventure|Third Person|3D|Action RPG|Colorful|Atmospheric|Musou|3D Platformer|Funny|Simulation|2D]
+     5. Marvel's Guardians of the Galaxy  [Singleplayer|Story Rich|Action|Action-Adventure|Third-Person Shooter|Superhero|Exploration|Choices Matter|Adventure|Space|Sci-fi|Comedy|Shooter|Cinematic|Atmospheric|Great Soundtrack|Aliens|RPG|Violent|Realistic]
+     6. Yakuza 6: The Song of Life  [Action|Adventure|RPG|Open World|Beat 'em up|Action RPG|Sexual Content|Crime|JRPG|Third Person|Comedy|Story Rich|Violent|Drama|Funny|Singleplayer|Anime|Combat|Great Soundtrack]
+     7. METAL GEAR SOLID V: THE PHANTOM PAIN  []
+     8. Yakuza 5 Remastered  [Action|Adventure|Beat 'em up|Open World|RPG|Action RPG|Crime|Third Person|Drama|Story Rich|Comedy|JRPG|Violent|Sexual Content|Singleplayer|Funny|Anime|Combat|Great Soundtrack|Rhythm]
+     9. Borderlands 3  []
+    10. DRAGON QUEST® XI S: Echoes of an Elusive Age™ - Definitive Edition  [JRPG|RPG|Turn-Based Combat|Party-Based RPG|Story Rich|Dragons|Funny|3D|Adventure|2D|Fantasy|Singleplayer|Colorful|Action|Third Person|Anime|Crafting|Character Customization|Open World|Cartoony]
+=== user 152513 — 27 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      199.6h  Mr.Mine  [Free to Play|Casual|Idler|Clicker|Mining|Simulation|2D|Resource Management|Singleplayer|Indie|Multiplayer|Cartoony|Survival|Psychological Horror]
+       97.9h  Leaf Blower Revolution - Idle Game  [Idler|Free to Play|Clicker|Pixel Graphics|Relaxing|Casual|Funny|Indie|2D|Top-Down|Singleplayer|Atmospheric|Colorful|Farming Sim|Collectathon|Crafting|Exploration|Physics|Great Soundtrack|Souls-like]
+       94.7h  NGU IDLE  [Free to Play|Idler|Indie|Clicker|Adventure|Simulation|Funny|RPG|Singleplayer|Casual|Psychological Horror|Story Rich]
+       90.9h  Hades  []
+       80.1h  The Witcher® 3: Wild Hunt  []
+       65.3h  Cell to Singularity - Evolution Never Ends  [Clicker|Free to Play|Simulation|Science|Casual|Historical|Idler|Singleplayer|Early Access|Education|Dinosaurs|God Game|Space|Sci-fi|Sandbox|Point & Click|Multiplayer]
+       57.0h  Divinity: Original Sin 2 - Definitive Edition  []
+       40.7h  Descenders  [Sports|Racing|Cycling|Action|Bikes|Multiplayer|Great Soundtrack|Procedural Generation|Roguelite|Open World|Simulation|BMX|Fast-Paced|Physics|Moddable|Addictive|Beautiful|Difficult|Relaxing|Competitive]
+       36.7h  Vampire Survivors  []
+       30.1h  Human: Fall Flat  []
+  GỢI Ý top-10 của WMF:
+     1. Euro Truck Simulator 2  []
+     2. Disco Elysium - The Final Cut  []
+     3. Deep Rock Galactic  []
+     4. CarX Drift Racing Online  []
+     5. AdVenture Capitalist  [Free to Play|Clicker|Capitalism|Singleplayer|Casual|Management|Simulation|Indie|2D|Funny|Point & Click|Idler|Strategy|Adventure|Addictive|Touch-Friendly|Real-Time|Comedy|Family Friendly|Memes]
+     6. Mad Max  [Open World|Vehicular Combat|Post-apocalyptic|Action|Driving|Singleplayer|Survival|Third Person|Adventure|Exploration|Automobile Sim|Racing|Atmospheric|Story Rich|Sandbox|RPG|Shooter|Third-Person Shooter|Multiplayer|War]
+     7. Wallpaper Engine  []
+     8. Super Animal Royale  [Battle Royale|Free to Play|Cute|Multiplayer|Casual|Online Co-Op|Funny|Shooter|Massively Multiplayer|Character Customization|Co-op|Top-Down Shooter|Indie|Action|Lore-Rich|PvP|Survival|Colorful|Family Friendly|Adventure]
+     9. Sleeping Dogs: Definitive Edition  [Open World|Action|Martial Arts|Crime|Singleplayer|Third Person|Story Rich|Adventure|Parkour|Multiplayer|Gore|Racing|Atmospheric|Mature|Shooter|Sandbox|Third-Person Shooter|Great Soundtrack|Fighting|Remake]
+    10. Cookie Clicker  [Clicker|Idler|Casual|Indie|Pixel Graphics|Management|Collectathon|Economy|Funny|Memes|Strategy|Building|Resource Management|2D|Comedy|Simulation|Colorful|Touch-Friendly|Horror|Singleplayer]
+
+## 3. RQ3 (game mới = phát hành từ mốc cắt của train)
+                game cũ  mới, có train  mới, cold thật
+số game           12904            205             875
+tương tác chấm   235925           7235           48274
+số user           81867           6695           32170
+              game cũ  mới, có train  mới, cold thật
+WMF            0.0580         0.3339          0.0160
+ItemKNN        0.0568         0.3354          0.0168
+ContentBased   0.0152         0.0680          0.0410
+Ngẫu nhiên     0.0005         0.0231          0.0055
+Thứ tự i_idx   0.0035         0.0451          0.0168
+-> Chỉ so các dòng trong CÙNG một cột. Ở cột cold thật, WMF/ItemKNN xấp xỉ 'Thứ tự i_idx' nghĩa là lọc cộng tác không có tín hiệu.
+
+ContentBased, toàn catalog:
+  ndcg@10  recall@10  ndcg@20  recall@20    mrr  coverage@10  novelty@10        model
+   0.014     0.0192   0.0164      0.027 0.0216       0.6985     10.8252 ContentBased
+
+## 4. Độ rộng sở thích (WMF)
+nhóm  số user  entropy TB  ndcg@10  novelty@10
+ hẹp    30370      3.4974   0.0597      5.8009
+ vừa    30283      4.0369   0.0460      5.9041
+rộng    30326      4.4105   0.0324      6.0018
+
+Đã xuất hình vào reports/figures/valid/
+##### TEST
+học trên train+valid (2,626,134 dòng), chấm test (293,010 dòng)
+
+## 1. Thiên lệch phổ biến (top-10)
+
+MostPopular
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      189      0.014              0.334      1.0
+    giữa      762      0.054              0.333      0.0
+đuôi dài    13033      0.932              0.333      0.0
+
+ItemKNN
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      189      0.014              0.334    0.745
+    giữa      762      0.054              0.333    0.112
+đuôi dài    13033      0.932              0.333    0.143
+
+WMF
+     nhóm  số game  % catalog  % tương tác train  % gợi ý
+phổ biến      189      0.014              0.334    0.605
+    giữa      762      0.054              0.333    0.371
+đuôi dài    13033      0.932              0.333    0.024
+
+## 2. Đọc thử gợi ý
+=== user 16977 — 23 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      534.5h  Counter-Strike: Global Offensive  []
+      147.2h  Euro Truck Simulator 2  []
+      128.3h  ARK: Survival Evolved  []
+       76.3h  PAYDAY 2  []
+       60.2h  Team Fortress 2  []
+       50.8h  My Summer Car  []
+       44.7h  Need for Speed™ Heat  []
+       38.3h  DiRT Rally 2.0  []
+       36.5h  American Truck Simulator  []
+       33.8h  Mon Bazou  [Early Access|Choose Your Own Adventure|Exploration|Racing|Sandbox|Driving|Building|Automobile Sim|Life Sim|Crafting|Physics|ATV|Motorbike|First-Person|3D|Open World|Relaxing|Third Person|Snow|Casual]
+  GỢI Ý top-10 của WMF:
+     1. The Forest  []
+     2. CarX Drift Racing Online  []
+     3. Unturned  [Free to Play|Survival|Zombies|Multiplayer|Open World|Co-op|Crafting|Sandbox|Adventure|Shooter|First-Person|Post-apocalyptic|Looter Shooter|Action|FPS|Singleplayer|Massively Multiplayer|Atmospheric|Indie|Casual]
+     4. Grand Theft Auto V  []
+     5. BeamNG.drive  []
+     6. Crab Game  [Psychological Horror|Multiplayer|Free to Play|Battle Royale|PvP|Action|First-Person|Parkour|3D|FPS|Platformer|Arcade|Physics|Combat|Casual|Nudity|Runner|Racing|3D Platformer|Sci-fi]
+     7. Car Mechanic Simulator 2018  [Simulation|Automobile Sim|Driving|Building|Realistic|Racing|Singleplayer|Multiplayer|First-Person|Sandbox|Education|Crafting|Moddable|Open World|Physics|Management|Great Soundtrack|Strategy|Memes|Co-op]
+     8. Dying Light  []
+     9. Among Us  []
+    10. The Sims™ 4  []
+=== user 3916 — 7 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      825.6h  Team Fortress 2  []
+      622.0h  Warframe  []
+      360.1h  Paladins®  []
+       38.6h  Dishonored  [Stealth|First-Person|Action|Assassin|Steampunk|Singleplayer|Atmospheric|Story Rich|Multiple Endings|Adventure|Dark|Magic|Dystopian|FPS|RPG|Replay Value|Fantasy|Immersive Sim|Open World|Shooter]
+       16.0h  Portal 2  []
+        0.2h  Snake Force  [Action|Shooter|Free to Play|Top-Down Shooter|3D|Multiplayer|Top-Down|Tactical|Funny|Stylized|Indie|Military|Singleplayer|Comedy|Dark Humor|Combat]
+        0.0h  I MAED A GAM3 W1TH Z0MB1ES 1N IT!!!1  [Zombies|Twin Stick Shooter|Top-Down Shooter|Top-Down|Controller|Arena Shooter|Looter Shooter|Shoot 'Em Up|Shooter|Post-apocalyptic|Surreal|Action|Music-Based Procedural Generation|Casual|Abstract|Colorful|Dystopian|Sci-fi|Destruction|Supernatural]
+  GỢI Ý top-10 của WMF:
+     1. Destiny 2  []
+     2. Borderlands 2  []
+     3. Portal  []
+     4. Unturned  [Free to Play|Survival|Zombies|Multiplayer|Open World|Co-op|Crafting|Sandbox|Adventure|Shooter|First-Person|Post-apocalyptic|Looter Shooter|Action|FPS|Singleplayer|Massively Multiplayer|Atmospheric|Indie|Casual]
+     5. Brawlhalla  []
+     6. Dishonored 2  [Stealth|First-Person|Action|Assassin|Singleplayer|Steampunk|Story Rich|Atmospheric|Female Protagonist|Magic|Parkour|Supernatural|Open World|Adventure|Exploration|Gore|Great Soundtrack|Immersive Sim|Heist|Dystopian]
+     7. Splitgate  [Free to Play|FPS|Multiplayer|Arena Shooter|Shooter|Action|Fast-Paced|First-Person|PvP|Competitive|Sci-fi|Indie|Team-Based|eSports|Tactical|Strategy|Online Co-Op|Physics|Co-op|Violent]
+     8. Titanfall® 2  []
+     9. Apex Legends™  []
+    10. PAYDAY 2  []
+=== user 3679 — 14 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      465.2h  People Playground  []
+      132.7h  POSTAL 2  [Violent|Open World|First-Person|Dark Humor|Mature|Comedy|Funny|Sandbox|Third Person|Moddable|Gore|FPS|Action|Dark Comedy|Multiplayer|Shooter|Singleplayer|Classic|Adventure|Satire]
+       90.5h  Insurgency: Sandstorm  []
+       87.0h  World of Tanks Blitz  []
+       43.5h  Shadow Warrior 2  [Action|Looter Shooter|Gore|FPS|Co-op|Multiplayer|Ninja|Hack and Slash|Swordplay|Shooter|First-Person|Comedy|Open World|Demons|Funny|Loot|Singleplayer|Adventure|Parkour|Memes]
+       37.2h  Call to Arms  [Strategy|Military|Action|Multiplayer|RTS|War|Shooter|Tactical|Simulation|First-Person|Real-Time|Singleplayer|FPS|Modern|Co-op|Realistic|Third Person|Sandbox|Indie|Early Access]
+       35.6h  Don't Starve Together  []
+       27.7h  Arma 3  []
+       25.4h  Ravenfield  [FPS|War|Singleplayer|Shooter|Action|Military|First-Person|Sandbox|Early Access|Funny|Team-Based|Tactical|Strategy|Indie|Physics|Simulation|Moddable|Realistic|Atmospheric|Adventure]
+        7.4h  METAL GEAR SOLID V: GROUND ZEROES  [Stealth|Action|Tactical|Short|Singleplayer|Third Person|Story Rich|Cinematic|Open World|Replay Value|Atmospheric|Great Soundtrack|Adventure|Third-Person Shooter|Shooter|Sandbox|Classic|Cold War|Dark|Multiplayer]
+  GỢI Ý top-10 của WMF:
+     1. Hotline Miami 2: Wrong Number  [Great Soundtrack|Gore|Pixel Graphics|Violent|Action|Fast-Paced|Difficult|Retro|Top-Down|1980s|Indie|Singleplayer|Atmospheric|Top-Down Shooter|Blood|2D|Shooter|Level Editor|Arcade|1990's]
+     2. PAYDAY 2  []
+     3. Hotline Miami  [Great Soundtrack|Violent|Action|Indie|Top-Down|Pixel Graphics|1980s|Fast-Paced|Gore|Retro|Psychedelic|Difficult|Singleplayer|Surreal|Shooter|2D|Top-Down Shooter|Atmospheric|Addictive|Music]
+     4. Men of War: Assault Squad 2  [Strategy|World War II|War|Simulation|RTS|Action|Tactical|Military|Multiplayer|Real Time Tactics|Realistic|Tanks|Historical|Co-op|Singleplayer|Destruction|Atmospheric|Difficult|Classic|Adventure]
+     5. Company of Heroes 2  [Strategy|World War II|RTS|Multiplayer|Tactical|Historical|War|Military|Singleplayer|Co-op|Online Co-Op|Tanks|Base Building|Real-Time|Action|Real-Time with Pause|Atmospheric|Simulation|Great Soundtrack|Adventure]
+     6. Barotrauma  []
+     7. Battlefield 4™  [Multiplayer|FPS|Shooter|Military|Singleplayer|War|Action|First-Person|PvP|Violent|Destruction|Co-op|Massively Multiplayer|Controller|Tactical|Open World|Online Co-Op|Story Rich|Strategy|Great Soundtrack]
+     8. War Thunder  []
+     9. Zero Hour  [Tactical|Shooter|FPS|Realistic|Multiplayer|Action|First-Person|Online Co-Op|Military|PvP|Team-Based|Strategy|Immersive Sim|Simulation|Stealth|3D|Combat|PvE|Violent|Early Access]
+    10. Phasmophobia  []
+=== user 93277 — 66 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      209.4h  Lost Ark  []
+       97.7h  Rogue Company  []
+       53.3h  Tribes of Midgard  []
+       26.5h  Torchlight: Infinite  []
+       25.2h  OUTRIDERS  [Looter Shooter|RPG|Third-Person Shooter|Co-op|Action|Adventure|Multiplayer|Loot|Singleplayer|Shooter|Online Co-Op|Gore|Sci-fi|Violent|Open World|Character Customization|Third Person|Post-apocalyptic|Sexual Content|Story Rich]
+       22.2h  Tales of Arise  [Anime|JRPG|RPG|Action RPG|Singleplayer|Open World|Action|Fantasy|Story Rich|Third Person|Magic|Combat|Adventure|Controller|Female Protagonist|Romance|Character Customization|Sexual Content|Hack and Slash|Multiplayer]
+       18.0h  MARVEL SNAP  []
+       15.7h  METAL GEAR SOLID V: THE PHANTOM PAIN  []
+       14.5h  Vampire Survivors  []
+       13.9h  Metro Exodus  []
+  GỢI Ý top-10 của WMF:
+     1. Sniper Elite 4  []
+     2. Titanfall® 2  []
+     3. Ryse: Son of Rome  [Hack and Slash|Action|Quick-Time Events|Rome|Historical|Third Person|Singleplayer|Adventure|Gore|Linear|War|Atmospheric|RPG|Nudity|Open World|Multiplayer|Co-op|Benchmark|Short|Fantasy]
+     4. Dorfromantik  [Turn-Based Strategy|City Builder|Puzzle|Simulation|Indie|Relaxing|Strategy|Turn-Based Tactics|Sandbox|Board Game|Casual|Logic|Procedural Generation|Controller|Family Friendly|Minimalist|3D|Hand-drawn|Open World|Singleplayer]
+     5. V Rising  []
+     6. Mass Effect™ Legendary Edition  []
+     7. Hades  []
+     8. MONSTER HUNTER RISE  []
+     9. Mini Motorways  []
+    10. DOOM  []
+=== user 16123 — 10 game trong train
+  LỊCH SỬ (giờ chơi nhiều nhất trước):
+      336.0h  DOOM Eternal  []
+       97.9h  Quake  [FPS|Classic|Action|Shooter|1990's|Singleplayer|Multiplayer|Gore|First-Person|Old School|Retro|Horror|Great Soundtrack|Fast-Paced|Moddable|Atmospheric|Sci-fi|Arena Shooter|Co-op|Competitive]
+       89.9h  POSTAL 4: No Regerts  [Adventure|Gore|Singleplayer|Open World|First-Person|Sandbox|Third Person|Comedy|FPS|Dark Humor|Shooter|Dark Comedy|Action|Action-Adventure|Hack and Slash|Shoot 'Em Up|Funny|Survival|Parody|Story Rich]
+       57.8h  LEGO® Star Wars™ III - The Clone Wars™  [LEGO|Action|Adventure|Local Co-Op|Multiplayer|Family Friendly|Co-op|Comedy|Funny|Fantasy|Sci-fi|Open World|Strategy|Space|Puzzle|Third Person|Controller|Singleplayer|Psychological Horror|Online Co-Op]
+       57.7h  Quake 4  [FPS|Action|Shooter|Sci-fi|Horror|Singleplayer|Classic|Multiplayer|Gore|First-Person|Fast-Paced|Dark|Atmospheric|Arena Shooter|Adventure|Aliens|Moddable|Retro|Futuristic]
+       50.0h  BioShock™ Remastered  [FPS|Story Rich|Atmospheric|Horror|Singleplayer|First-Person|Action|Dystopian|Shooter|Underwater|Sci-fi|Steampunk|Dark|Adventure|RPG|Classic|Remake|Great Soundtrack|Alternate History|Immersive Sim]
+       35.9h  Wolfenstein II: The New Colossus  [FPS|Action|Singleplayer|Gore|Alternate History|Violent|First-Person|Shooter|World War II|Story Rich|Nudity|Sci-fi|Stealth|Atmospheric|Comedy|Dystopian|Adventure|Great Soundtrack|Open World|Multiplayer]
+       34.6h  Half-Life  [FPS|Sci-fi|Multiplayer|1990's|Classic|Singleplayer|Action|Shooter|First-Person|Aliens|Silent Protagonist|Story Rich|Atmospheric|Moddable|Adventure|Retro|Action-Adventure|Gore|Difficult|PvP]
+       31.6h  Quake II  []
+        7.7h  Duke Nukem 3D: 20th Anniversary World Tour  [FPS|Classic|Action|Gore|First-Person|1990's|Retro|Shooter|Adventure|Singleplayer|Funny|Multiplayer|Aliens|Nudity|Comedy|Great Soundtrack|Co-op|Memes|Remake|Online Co-Op]
+  GỢI Ý top-10 của WMF:
+     1. Black Mesa  []
+     2. DOOM (1993)  [FPS|Classic|Action|1990's|Great Soundtrack|Retro|Demons|Old School|Shooter|Singleplayer|Gore|First-Person|Moddable|Fast-Paced|Sci-fi|Violent|Multiplayer|2.5D|Difficult|Horror]
+     3. DUSK  [FPS|Retro|Shooter|Fast-Paced|Horror|Old School|First-Person|Great Soundtrack|Lovecraftian|1990's|Action|Dark Humor|Singleplayer|Classic|Atmospheric|Arena Shooter|Blood|Level Editor|PvP|Bullet Time]
+     4. Wolfenstein: The New Order  [FPS|Action|Shooter|Alternate History|Singleplayer|Gore|First-Person|Atmospheric|World War II|Story Rich|Sci-fi|Stealth|War|Old School|Adventure|Great Soundtrack|Dystopian|Robots|Epic|Historical]
+     5. DOOM  []
+     6. Half-Life: Opposing Force  [FPS|Action|Classic|Sci-fi|Singleplayer|Shooter|First-Person|Aliens|1990's|Adventure|Atmospheric|Military|Story Rich|Silent Protagonist|Great Soundtrack|Gore|Puzzle|Co-op|Moddable|Retro]
+     7. POSTAL: Brain Damaged  [Funny|Comedy|Memes|FPS|Action|Shooter|Gore|Soundtrack|Fast-Paced|First-Person|Violent|Retro|Horror|1990's|Old School|Psychedelic|Stylized|Singleplayer|Arcade|Atmospheric]
+     8. DOOM II  [Classic|FPS|Action|1990's|Shooter|Retro|Demons|Gore|Moddable|Violent|First-Person|Old School|Sci-fi|Singleplayer|Great Soundtrack|Multiplayer|Pixel Graphics|Horror|Zombies|Online Co-Op]
+     9. Wolfenstein: The Old Blood  [FPS|Action|World War II|Alternate History|Shooter|Singleplayer|Stealth|Gore|First-Person|Zombies|Atmospheric|Story Rich|Adventure|War|Sci-fi|Horror|Blood|Mature|Multiplayer|Funny]
+    10. Half-Life 2  [FPS|Action|Sci-fi|Classic|Singleplayer|Story Rich|Shooter|First-Person|Adventure|Dystopian|Atmospheric|Zombies|Silent Protagonist|Physics|Aliens|Great Soundtrack|Horror|Puzzle|Multiplayer|Moddable]
+
+## 3. RQ3 (game mới = phát hành từ mốc cắt của train+valid)
+                game cũ  mới, có train  mới, cold thật
+số game           13538            147             299
+tương tác chấm   257645           5406           29959
+số user           91975           5074           21957
+              game cũ  mới, có train  mới, cold thật
+WMF            0.0520         0.3051          0.0196
+ItemKNN        0.0543         0.2424          0.0206
+ContentBased   0.0138         0.0569          0.1390
+Ngẫu nhiên     0.0004         0.0319          0.0167
+Thứ tự i_idx   0.0039         0.0387          0.0206
+-> Chỉ so các dòng trong CÙNG một cột. Ở cột cold thật, WMF/ItemKNN xấp xỉ 'Thứ tự i_idx' nghĩa là lọc cộng tác không có tín hiệu.
+
+ContentBased, toàn catalog:
+  ndcg@10  recall@10  ndcg@20  recall@20    mrr  coverage@10  novelty@10        model
+  0.0162     0.0234    0.019     0.0324 0.0238       0.6778     10.4345 ContentBased
+
+## 4. Độ rộng sở thích (WMF)
+nhóm  số user  entropy TB  ndcg@10  novelty@10
+ hẹp    32361      3.6043   0.0598      5.6562
+ vừa    32360      4.0962   0.0442      5.7739
+rộng    32360      4.4428   0.0322      5.8736
+
+Đã xuất hình vào reports/figures/test/

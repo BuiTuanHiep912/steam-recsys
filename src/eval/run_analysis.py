@@ -16,7 +16,8 @@ import pandas as pd
 from src.eval.analyze import (make_all_figures, metrics_by_breadth, popularity_bias,
                               profile_entropy, rq3_sizes, rq3_table,
                               sample_recommendations)
-from src.eval.evaluate import build_truth, rank_all
+from src.content.content_based import ContentBased
+from src.eval.evaluate import build_truth, rank_all, run_eval
 from src.eval.run_main import fit_and_target, get_build_confidence, load
 from src.models.knn import ItemKNN
 from src.models.popular import MostPopular
@@ -42,8 +43,13 @@ print(f"học trên {train_set} ({len(fit_df):,} dòng), chấm {a.split} ({len(
 
 pop = MostPopular(nu, ni); pop.fit(fit_df)
 knn = ItemKNN(nu, ni, a.knn_k); knn.fit(fit_df)
+conf = get_build_confidence()(fit_df, scheme=a.scheme, alpha=a.alpha)
 wmf = WMF(nu, ni)
-wmf.fit(fit_df, confidence=get_build_confidence()(fit_df, scheme=a.scheme, alpha=a.alpha))
+wmf.fit(fit_df, confidence=conf)
+# Content-based của A: hồ sơ = trung bình vector TF-IDF có trọng số c_ui (cùng
+# confidence với WMF, theo đặc tả). Không có siêu tham số nào được chọn trên test.
+cb = ContentBased(items)
+cb.fit(fit_df, confidence=conf)
 models = {"MostPopular": pop, "ItemKNN": knn, "WMF": wmf}
 
 print("\n## 1. Thiên lệch phổ biến (top-10)")
@@ -57,11 +63,15 @@ print(sample_recommendations(wmf, fit_df, items, rng.choice(users, 5, replace=Fa
 print(f"\n## 3. RQ3 (game mới = phát hành từ mốc cắt của {train_set})")
 sizes = rq3_sizes(items, cutoff_ts, fit_df, target)
 print(sizes.to_string())
-# Khi A xong content-based: thêm "ContentBased": cb vào dict dưới (cb học trên fit_df)
-rq3 = rq3_table({"WMF": wmf, "ItemKNN": knn}, fit_df, target, items, cutoff_ts)
+rq3 = rq3_table({"WMF": wmf, "ItemKNN": knn, "ContentBased": cb},
+                fit_df, target, items, cutoff_ts)
 print(rq3.round(4))
 print("-> Chỉ so các dòng trong CÙNG một cột. Ở cột cold thật, WMF/ItemKNN xấp xỉ "
       "'Thứ tự i_idx' nghĩa là lọc cộng tác không có tín hiệu.")
+
+# Content-based trên TOÀN catalog: để biết nó đánh đổi gì ở game cũ.
+cb_all = pd.DataFrame([run_eval(cb, fit_df, target)]).assign(model="ContentBased")
+print("\nContentBased, toàn catalog:\n", cb_all.round(4).to_string(index=False))
 
 print("\n## 4. Độ rộng sở thích (WMF)")
 ent = profile_entropy(fit_df, items)
@@ -76,4 +86,5 @@ runs = runs[runs["data"] == a.data].drop_duplicates(
 out = f"{a.out}/{a.split}"                      # valid và test không ghi đè nhau
 make_all_figures(runs, item_pop, rq3, breadth, out)
 sizes.to_csv(f"{out}/table_rq3_sizes.csv")
+cb_all.round(4).to_csv(f"{out}/table_cb_overall.csv", index=False)
 print(f"\nĐã xuất hình vào {out}/")

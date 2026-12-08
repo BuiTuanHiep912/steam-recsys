@@ -1,0 +1,2 @@
+ndcg@10,recall@10,ndcg@20,recall@20,mrr,coverage@10,novelty@10,model
+0.0162,0.0234,0.019,0.0324,0.0238,0.6778,10.4345,ContentBased

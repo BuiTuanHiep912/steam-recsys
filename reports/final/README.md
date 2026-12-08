@@ -17,4 +17,11 @@ Dữ liệu: splits tự sinh từ Kaggle bằng `src/data/preprocess.py` + `spl
 Cấu hình: ItemKNN k_nn=200; WMF capped α=10, d=64, λ=0,05, 20 vòng; seed 42.
 Kiểm thử: học lại trên huấn luyện + kiểm định.
 
-**Chưa có:** dòng content-based trong RQ3 (chờ A); đối chiếu `rq1 --stage test` của B.
+## Cập nhật 09/12/2026
+
+- **RQ3 có thêm ContentBased** (code của A, hồ sơ có trọng số c_ui capped α=10).
+  `data/` sinh lại bằng pipeline trên main (ts đơn vị giây, 574 game thiếu nội dung
+  dùng title làm description); tương tác giống hệt bản trước nên mọi số WMF/ItemKNN
+  không đổi. Log: `logs/rq3_cb.log`. Thêm `figures/table_cb_overall*.csv`, `content_stats.csv`.
+- **Đối chiếu RQ1 test với B** (`rq1_test_B.json`): khớp tới 4 chữ số thập phân ở mọi
+  độ đo (lệch ≤ 4e-5, coverage trùng tuyệt đối). Số chính thức: nDCG@10 = 0,0462.
